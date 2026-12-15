@@ -33,7 +33,7 @@
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.10.0",
     "@earendil-works/pi-tui": "1.10.0",
-    "@k03mad/oxlint-config": "0.15.0",
+    "@k03mad/oxlint-config": "0.16.1",
     "@tsconfig/strictest": "2.0.8",
     "@types/node": "26.6.6",
     "husky": "9.1.7",
