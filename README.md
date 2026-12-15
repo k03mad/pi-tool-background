@@ -1,4 +1,4 @@
-[pi-cmd-btw](https://github.com/k03mad/pi-cmd-btw) · [pi-cmd-context](https://github.com/k03mad/pi-cmd-context) · **`pi-tool-background`** · [pi-tool-todo](https://github.com/k03mad/pi-tool-todo) · [pi-ui-edit](https://github.com/k03mad/pi-ui-edit)
+[pi-cmd-btw](https://github.com/k03mad/pi-cmd-btw) · [pi-cmd-context](https://github.com/k03mad/pi-cmd-context) · **`pi-tool-background`** · [pi-tool-recall](https://github.com/k03mad/pi-tool-recall) · [pi-tool-todo](https://github.com/k03mad/pi-tool-todo) · [pi-ui-edit](https://github.com/k03mad/pi-ui-edit)
 
 # Pi Tool Background
 
@@ -21,4 +21,4 @@ pi install npm:@k03mad/pi-tool-background
 
 ## Acknowledgments
 
-Inspired by [pi-background](https://github.com/Pringled/pi-extensions/tree/main/packages/pi-background) by [Thomas van Dongen (@Pringled)](https://github.com/Pringled).
+Inspired by [@Pringled](https://github.com/Pringled)’s [pi-background](https://github.com/Pringled/pi-extensions/tree/main/packages/pi-background).
