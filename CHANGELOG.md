@@ -1,0 +1,12 @@
+# Changelog
+
+## [0.1.1]
+
+### Fixed
+
+- The widget now shortens long job names to fit the terminal, leaving room for elapsed time and the latest log line.
+- Completion cards now wrap long job names instead of cutting them off after 60 characters.
+
+## [0.1.0]
+
+- Initial release.

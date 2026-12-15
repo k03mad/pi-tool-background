@@ -104,7 +104,9 @@ export default function toolBackground(pi: ExtensionAPI): void {
     executionMode: 'sequential',
     parameters: Type.Object({
       command: Type.String({minLength: 1}),
-      name: Type.Optional(Type.String({description: 'Short name to show in the widget'})),
+      name: Type.Optional(
+        Type.String({description: 'Short job name for the widget, preferably 3–5 words'}),
+      ),
       cwd: Type.Optional(
         Type.String({
           description: 'Working directory relative to the session cwd, or an absolute path',

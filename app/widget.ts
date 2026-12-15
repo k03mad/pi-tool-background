@@ -1,5 +1,5 @@
 import type {ExtensionContext, Theme} from '@earendil-works/pi-coding-agent';
-import {type Component, truncateToWidth} from '@earendil-works/pi-tui';
+import {type Component, sliceByColumn, truncateToWidth, visibleWidth} from '@earendil-works/pi-tui';
 
 import {displayId, elapsed, isRunning, type Job, type State} from './jobs.ts';
 import {asError, clean, readRows} from './logs.ts';
@@ -7,6 +7,17 @@ import {silence} from './notifications.ts';
 
 const MAX_VISIBLE = 3;
 const LOG_ROW = Symbol('log');
+
+const fitName = (name: string, width: number): string => {
+  if (visibleWidth(name) <= width) {
+    return name;
+  }
+
+  const prefix = sliceByColumn(name, 0, Math.max(0, width - 1), true);
+  const boundary = name[prefix.length] === ' ' ? prefix.length : prefix.lastIndexOf(' ');
+  const short = boundary > 0 ? prefix.slice(0, boundary) : prefix;
+  return `${short.trimEnd().replace(/[,;:]$/u, '')}…`;
+};
 
 interface LogView {
   job: Job;
@@ -163,12 +174,22 @@ export const installWidget = (
           const warning = job.log.error ? 'log incomplete' : quiet && `no output for ${quiet}`;
           const text = warning || (!open && (job.partial?.trim() || job.last));
 
-          lines.push(
+          const prefix =
             indent +
-              theme.fg('accent', open ? '▾ ' : '▸ ') +
-              theme.fg('toolTitle', `${displayId(job.id)} ${job.name}`) +
-              theme.fg('dim', ` · ${elapsed(job)}`) +
-              (text ? theme.fg(warning ? 'warning' : 'dim', ` · ${text}`) : ''),
+            theme.fg('accent', open ? '▾ ' : '▸ ') +
+            theme.fg('toolTitle', `${displayId(job.id)} `);
+
+          const time = theme.fg('dim', ` · ${elapsed(job)}`);
+          const available = width - visibleWidth(prefix) - visibleWidth(time);
+          const preview = text && available >= 8 ? ` · ${text}` : '';
+          const reserved = Math.min(visibleWidth(preview), Math.floor(available / 2));
+          const name = fitName(job.name, available - reserved);
+
+          lines.push(
+            prefix +
+              theme.fg('toolTitle', name) +
+              time +
+              (preview ? theme.fg(warning ? 'warning' : 'dim', preview) : ''),
           );
 
           targets.push(job);
@@ -181,7 +202,7 @@ export const installWidget = (
           }
         }
 
-        return lines.map(line => truncateToWidth(line, width));
+        return lines.map(line => truncateToWidth(line, width, '…'));
       },
     };
   });

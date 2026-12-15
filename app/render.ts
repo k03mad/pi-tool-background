@@ -15,6 +15,7 @@ import {
   Text,
   truncateToWidth,
   visibleWidth,
+  wrapTextWithAnsi,
 } from '@earendil-works/pi-tui';
 
 import {displayId, jobName} from './jobs.ts';
@@ -96,10 +97,15 @@ const jobList = (theme: Theme, jobs: Label[]): Component => {
     render(width) {
       const limit = Math.min(longest, Math.max(1, width - column - 2));
 
-      return labels.map((label, i) => {
-        const name = truncateToWidth(label, limit, '…', true);
+      return labels.flatMap((label, i) => {
         const duration = jobs[i]?.time;
         const time = duration ? theme.fg('muted', `  ${duration}`) : '';
+
+        if (duration && visibleWidth(label) > limit) {
+          return wrapTextWithAnsi(theme.fg('toolOutput', label) + time, Math.max(1, width));
+        }
+
+        const name = truncateToWidth(label, limit, '…', true);
         return truncateToWidth(theme.fg('toolOutput', name) + time, width);
       });
     },

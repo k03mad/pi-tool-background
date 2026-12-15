@@ -62,7 +62,6 @@ const host = globalThis as typeof globalThis & {
 
 const RELOAD_GRACE_MS = 60_000;
 export const MAX_WAKES = 10;
-const MAX_NAME = 60;
 
 export const displayId = (id: string): string => String(id).replace(/^(?:bg|#)?(\d+)$/i, '#$1');
 export const isRunning = (job: Job): boolean => job.status === 'running';
@@ -73,7 +72,7 @@ export const jobName = (args: {name?: unknown; command?: unknown}): string =>
       String(args.command ?? '')
         .trim()
         .split('\n')[0],
-  ).slice(0, MAX_NAME);
+  );
 
 export const duration = (ms: number): string => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
