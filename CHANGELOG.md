@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3]
+
+### Changed
+
+- Commands now keep the same process state when moving to the background.
+- Simplified notification grouping, log scrolling and line break handling.
+
 ## [0.1.2]
 
 ### Changed

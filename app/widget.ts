@@ -38,10 +38,18 @@ const logView = (job: Job): LogView => {
   let version: number | undefined;
   let error: string | undefined;
 
-  const refresh = (): void => {
-    version = job.lastOutput;
-
+  const refresh = (delta?: number): void => {
     try {
+      if (delta !== undefined) {
+        if (!page || (delta > 0 && top === undefined)) {
+          return;
+        }
+
+        const offset = readRows(job.log.path, page.start, delta);
+        top = delta < 0 ? offset.start : offset.end;
+      }
+
+      version = job.lastOutput;
       error = undefined;
 
       if (top !== undefined) {
@@ -63,20 +71,7 @@ const logView = (job: Job): LogView => {
 
   return {
     job,
-    scroll(delta: number): void {
-      if (!page || (delta > 0 && top === undefined)) {
-        return;
-      }
-
-      try {
-        const offset = readRows(job.log.path, page.start, delta);
-        top = delta < 0 ? offset.start : offset.end;
-        refresh();
-      } catch (err) {
-        page = undefined;
-        error = clean(asError(err).message);
-      }
-    },
+    scroll: refresh,
     lines(rows: number, theme: Theme): string[] {
       if (height !== rows || (top === undefined && version !== job.lastOutput)) {
         height = rows;

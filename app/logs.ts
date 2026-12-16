@@ -173,11 +173,7 @@ export const readRows = (
     const offsets = [0];
 
     for (let i = 0; i < bytes.length; i++) {
-      if (bytes[i] === 13 && bytes[i + 1] === 10) {
-        i++;
-      }
-
-      if (bytes[i] === 10 || bytes[i] === 13) {
+      if (bytes[i] === 10 || (bytes[i] === 13 && bytes[i + 1] !== 10)) {
         offsets.push(i + 1);
       }
     }

@@ -192,7 +192,6 @@ const reportUrgent = (pi: ExtensionAPI, state: State, job: Job): void => {
 };
 
 export const tick = (pi: ExtensionAPI, state: State, now = Date.now()): boolean => {
-  const groups = new Map<number, Job[]>();
   const running: Job[] = [];
   const due: Job[] = [];
 
@@ -209,26 +208,16 @@ export const tick = (pi: ExtensionAPI, state: State, now = Date.now()): boolean 
         job.warned = true;
         send(pi, [row(job, 'warning', 'log incomplete', job.log.error.message)], summary(job));
       }
-    } else if (job.pending) {
-      if (urgent(job)) {
-        reportUrgent(pi, state, job);
-      } else {
-        const pending = groups.get(job.group) ?? [];
-        pending.push(job);
-        groups.set(job.group, pending);
-      }
+    } else if (job.pending && urgent(job)) {
+      reportUrgent(pi, state, job);
     }
   }
 
   watchdog(pi, due, now);
 
-  for (const [group, pending] of groups) {
-    const jobs = pending.filter(job => job.pending);
+  const pending = state.jobs.values().filter(job => job.pending);
 
-    if (jobs.length === 0) {
-      continue;
-    }
-
+  for (const [group, jobs] of Map.groupBy(pending, job => job.group)) {
     const others = running.filter(job => job.group === group && !independent(job));
 
     if (others.length === 0 || jobs.some(job => now - (job.ended ?? now) >= HOLD_MS)) {

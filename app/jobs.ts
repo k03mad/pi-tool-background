@@ -11,20 +11,17 @@ export interface Args extends BashToolInput {
 
 export type Running = ReturnType<BashOperations['exec']>;
 
-interface ProcessInfo {
+export interface Child {
   controller: AbortController;
   log: Log;
   started: number;
   lastOutput: number;
   pattern: RegExp | undefined;
+  last?: string | undefined;
+  output?: ((data: Buffer) => void) | undefined;
 }
 
-export interface Child extends ProcessInfo {
-  preview?: string | undefined;
-  output: ((data: Buffer) => void) | undefined;
-}
-
-export interface Job extends ProcessInfo {
+export interface Job extends Child {
   id: string;
   group: number;
   command: string;
@@ -37,7 +34,6 @@ export interface Job extends ProcessInfo {
   ready: boolean;
   partial?: string;
   partialMatched?: boolean;
-  last?: string;
   ended?: number;
   pending?: boolean;
   failed?: boolean;
@@ -113,7 +109,7 @@ export const findJob = (state: State, id: string): Job => {
   return job;
 };
 
-const settle = async (state: State, job: Job, child: Child, running: Running): Promise<void> => {
+const settle = async (state: State, job: Job, running: Running): Promise<void> => {
   try {
     const {exitCode} = await running;
     job.status = `exit ${exitCode}`;
@@ -121,9 +117,9 @@ const settle = async (state: State, job: Job, child: Child, running: Running): P
   } catch (err) {
     const error = asError(err);
     const timeout = /^timeout:([\d.]+)/u.exec(error.message);
-    job.failed = !child.controller.signal.aborted;
+    job.failed = !job.controller.signal.aborted;
 
-    if (child.controller.signal.aborted) {
+    if (job.controller.signal.aborted) {
       job.status = 'stopped';
     } else if (timeout) {
       job.status = `timeout ${timeout[1]}s`;
@@ -137,39 +133,33 @@ const settle = async (state: State, job: Job, child: Child, running: Running): P
     job.pending = true;
     job.matches = [];
     job.partial = '';
-    child.output = undefined;
+    job.output = undefined;
     state.changed?.(job);
   }
 };
 
 export const track = (state: State, args: Args, child: Child, running: Running): Job => {
   const id = `bg${state.next++}`;
-  const {controller, log, started, lastOutput, pattern} = child;
 
-  const job: Job = {
+  const job: Job = Object.assign(child, {
     id,
     group: state.group,
     command: args.command,
     name: jobName(args),
-    controller,
-    log,
     status: 'running',
-    started,
-    lastOutput,
     checks: 0,
     persistent: Boolean(args.persistent),
-    pattern,
     matches: [],
     wakes: 0,
     ready: false,
-  };
+  });
 
   const read = lineReader(line => {
     if (line.trim()) {
       job.last = line;
     }
 
-    if (pattern && job.wakes < MAX_WAKES && !job.partialMatched && pattern.test(line)) {
+    if (job.pattern && job.wakes < MAX_WAKES && !job.partialMatched && job.pattern.test(line)) {
       job.matches.push(line);
 
       if (job.matches.length > TAIL_LINES) {
@@ -182,19 +172,14 @@ export const track = (state: State, args: Args, child: Child, running: Running):
     job.partialMatched = false;
   });
 
-  child.output = (data): void => {
-    job.lastOutput = child.lastOutput;
+  job.output = (data): void => {
     job.checks = 0;
     job.partial = read(data);
   };
 
-  if (child.preview) {
-    job.last = child.preview;
-  }
-
   state.jobs.set(id, job);
 
-  job.done = settle(state, job, child, running);
+  job.done = settle(state, job, running);
 
   state.changed?.();
   return job;

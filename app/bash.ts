@@ -59,7 +59,7 @@ const foreground = async (
     }
 
     try {
-      child.preview = readRows(child.log.open(), undefined, -1).lines.at(-1);
+      child.last = readRows(child.log.open(), undefined, -1).lines.at(-1) || undefined;
     } catch (err) {
       // A full disk must not terminate a command that's already running.
       child.log.error = asError(err);
