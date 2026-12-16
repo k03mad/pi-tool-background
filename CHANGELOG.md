@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.4]
+
+### Fixed
+
+- Shortening long job names in grouped cards now preserves the background color.
+
 ## [0.1.3]
 
 ### Changed

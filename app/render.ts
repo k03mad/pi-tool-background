@@ -12,6 +12,7 @@ import {
   type Component,
   Container,
   Spacer,
+  stripTerminalSequences,
   Text,
   truncateToWidth,
   visibleWidth,
@@ -105,7 +106,7 @@ const jobList = (theme: Theme, jobs: Label[]): Component => {
           return wrapTextWithAnsi(theme.fg('toolOutput', label) + time, Math.max(1, width));
         }
 
-        const name = truncateToWidth(label, limit, '…', true);
+        const name = stripTerminalSequences(truncateToWidth(label, limit, '…', true));
         return truncateToWidth(theme.fg('toolOutput', name) + time, width);
       });
     },
