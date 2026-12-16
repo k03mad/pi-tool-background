@@ -91,10 +91,10 @@ const jobList = (theme: Theme, jobs: Label[]): Component => {
   const column = Math.max(...jobs.map(item => visibleWidth(item.time ?? '')));
 
   return {
-    invalidate() {
+    invalidate(): void {
       // Each render applies the current theme to unstyled labels.
     },
-    render(width) {
+    render(width): string[] {
       const limit = Math.min(longest, Math.max(1, width - column - 2));
 
       return labels.flatMap((label, i) => {
@@ -355,7 +355,7 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
       return {
         // Pi's default shell leaves a spacer even when both slots of a grouped call are empty.
         renderShell: name === 'bg_run' ? 'self' : 'default',
-        renderCall(input, theme, context) {
+        renderCall(input, theme, context): Component {
           const args = input as {command?: string; id?: string};
           const runs = combined(context);
 
@@ -392,7 +392,7 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
             ? runPart(theme, context, `\n${header}`)
             : new Text(header, 0, 0);
         },
-        renderResult(result, {expanded}, theme, context) {
+        renderResult(result, {expanded}, theme, context): Component {
           if (combined(context)) {
             return new Container();
           }

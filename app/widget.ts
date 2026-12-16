@@ -1,5 +1,11 @@
 import type {ExtensionContext, Theme} from '@earendil-works/pi-coding-agent';
-import {type Component, sliceByColumn, truncateToWidth, visibleWidth} from '@earendil-works/pi-tui';
+import {
+  type Component,
+  sliceByColumn,
+  truncateToWidth,
+  type TuiMouseEventResult,
+  visibleWidth,
+} from '@earendil-works/pi-tui';
 
 import {displayId, elapsed, isRunning, type Job, type State} from './jobs.ts';
 import {asError, clean, readRows} from './logs.ts';
@@ -103,10 +109,10 @@ export const installWidget = (
     redraw = (): void => tui.requestRender();
 
     return {
-      invalidate() {
+      invalidate(): void {
         targets = [];
       },
-      handleMouse(event) {
+      handleMouse(event): TuiMouseEventResult | undefined {
         const target = targets[event.y];
 
         if (target === LOG_ROW) {
@@ -131,7 +137,7 @@ export const installWidget = (
         tui.requestRender();
         return {handled: true};
       },
-      render(width) {
+      render(width): string[] {
         const jobs = [...state.jobs.values()].filter(job => isRunning(job));
 
         if (view && !isRunning(view.job)) {

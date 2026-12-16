@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2]
+
+### Changed
+
+- Updated development dependencies and added explicit return types to the job widget and renderers.
+
 ## [0.1.1]
 
 ### Fixed
