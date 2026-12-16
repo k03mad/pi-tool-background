@@ -1,15 +1,10 @@
 <p align="center">
-  <a href="https://github.com/k03mad/pi-cmd-btw">btw</a>
-  <a href="https://github.com/k03mad/pi-cmd-context">context</a>&thinsp;│&thinsp;<strong><code>background</code></strong>
-  <a href="https://github.com/k03mad/pi-tool-recall">recall</a>
-  <a href="https://github.com/k03mad/pi-tool-todo">todo</a>
-  <a href="https://github.com/k03mad/pi-tool-web">web</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-ui-bell">bell</a>
-  <a href="https://github.com/k03mad/pi-ui-clean-copy">copy</a>
-  <a href="https://github.com/k03mad/pi-ui-edit">edit</a>
-  <a href="https://github.com/k03mad/pi-ui-footer">footer</a>
-  <a href="https://github.com/k03mad/pi-ui-timer">timer</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-session-name">name</a>
-  <a href="https://github.com/k03mad/pi-session-temp">temp</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-openai-fast">fast</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-config-backup">backup</a>&thinsp;│&thinsp;<a href="https://github.com/k03mad/pi-prompt-code-audit">audit</a>
-  <a href="https://github.com/k03mad/pi-prompt-codex-image">image</a>
+  <a href="https://github.com/k03mad/pi-cmd-btw">cmd-btw</a> · <a href="https://github.com/k03mad/pi-cmd-context">cmd-context</a><br>
+  <a href="https://github.com/k03mad/pi-prompt-code-audit">prompt-code-audit</a> · <a href="https://github.com/k03mad/pi-prompt-codex-image">prompt-codex-image</a><br>
+  <strong><code>tool-background</code></strong> · <a href="https://github.com/k03mad/pi-tool-recall">tool-recall</a> · <a href="https://github.com/k03mad/pi-tool-todo">tool-todo</a> · <a href="https://github.com/k03mad/pi-tool-web">tool-web</a><br>
+  <a href="https://github.com/k03mad/pi-ui-bell">ui-bell</a> · <a href="https://github.com/k03mad/pi-ui-clean-copy">ui-clean-copy</a> · <a href="https://github.com/k03mad/pi-ui-edit">ui-edit</a> · <a href="https://github.com/k03mad/pi-ui-footer">ui-footer</a> · <a href="https://github.com/k03mad/pi-ui-timer">ui-timer</a><br>
+  <a href="https://github.com/k03mad/pi-session-name">session-name</a> · <a href="https://github.com/k03mad/pi-session-temp">session-temp</a><br>
+  <a href="https://github.com/k03mad/pi-config-backup">config-backup</a> · <a href="https://github.com/k03mad/pi-openai-fast">openai-fast</a>
 </p>
 
 # Pi Tool Background
