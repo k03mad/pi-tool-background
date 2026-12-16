@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.5]
+
+### Changed
+
+- The README and Pi package gallery now share the same SVG screenshot.
+
 ## [0.1.4]
 
 ### Fixed

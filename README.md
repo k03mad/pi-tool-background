@@ -11,7 +11,7 @@
 
 [Pi](https://pi.dev) keeps working while tests, builds and dev servers run in the background.
 
-![Pi running a production build, integration tests and a dev server with the test log expanded above the editor](./screenshot.png)
+![Pi running a production build, integration tests and a dev server with the test log expanded above the editor](./screenshot.svg)
 
 ## Install
 
