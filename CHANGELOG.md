@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.6]
+
+### Changed
+
+- The README menu now links to npm packages on npm and repositories on GitHub.
+
 ## [0.1.5]
 
 ### Changed
