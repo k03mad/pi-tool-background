@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.9]
+
+### Changed
+
+- Pi’s default system prompt now lists `bg_run`, `bg_status`, and `bg_kill` alongside the built-in tools.
+
 ## [0.1.8]
 
 ### Changed

@@ -94,6 +94,7 @@ export default function toolBackground(pi: ExtensionAPI): void {
     name: 'bg_run',
     label: 'Background',
     description: 'Run a shell command in the background. Returns a job ID and log path.',
+    promptSnippet: 'Run commands in the background',
     promptGuidelines: [
       'Use bg_run for commands expected to run over 30s or indefinitely. It notifies you on completion; do not sleep or poll to wait.',
     ],
@@ -139,6 +140,7 @@ export default function toolBackground(pi: ExtensionAPI): void {
     name: 'bg_status',
     label: 'Background status',
     description: 'List jobs or show one job and its log tail (max 2000 lines / 50 KB).',
+    promptSnippet: 'Check background jobs and logs',
     parameters: Type.Object({
       id: Type.Optional(jobId),
       lines: Type.Optional(
@@ -171,6 +173,7 @@ export default function toolBackground(pi: ExtensionAPI): void {
     name: 'bg_kill',
     label: 'Background kill',
     description: 'Stop a job and its child processes.',
+    promptSnippet: 'Stop background jobs',
     parameters: Type.Object({id: jobId}),
     ...render.tool('bg_kill'),
     async execute(_id, args) {
