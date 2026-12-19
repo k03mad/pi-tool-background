@@ -29,14 +29,8 @@ interface Label {
   name?: string | undefined;
   time?: string | undefined;
 }
-interface Legacy {
-  error?: boolean;
-  headline?: string;
-  last?: string;
-}
-interface Report extends Legacy {
-  earlier?: Legacy[];
-  rows?: Row[];
+interface Report {
+  rows: Row[];
 }
 interface Call {
   id: string;
@@ -49,8 +43,6 @@ interface Call {
 
 const textOf = (content: unknown): string =>
   Array.isArray(content) ? content.map(part => part.text).join('\n') : String(content ?? '');
-
-const oldIds = (text: string): string => text.replaceAll(/\bbg(\d+)\b/g, '#$1');
 
 const plain = (text: string): string =>
   text
@@ -134,26 +126,18 @@ const groupCard = (
   return box;
 };
 
-const legacyRows = (details: Report): Row[] =>
-  [...(details.earlier ?? []), details].map(item => ({
-    kind: item.error ? 'error' : 'legacy',
-    status: oldIds(item.headline ?? ''),
-    last: item.last,
-  }));
-
 const reportCard = (theme: Theme, pad: number, item: Row): Box => {
   const [status = '', time] = item.status.split(' · ');
   const error = item.kind === 'error';
   const active = neutral(item);
   const box = card(theme, pad, background(error, active));
-  const name = item.id ? `${item.id} ${item.name}` : status;
-  let header = title(theme, `background ${clean(name)}`);
+  let header = title(theme, `background ${clean(item.id)} ${clean(item.name)}`);
 
   if (time) {
     header += theme.fg('muted', ` (${clean(time)})`);
   }
 
-  if (item.id && active) {
+  if (active) {
     header += theme.fg(item.kind === 'warning' ? 'warning' : 'muted', ` ${clean(status)}`);
   }
 
@@ -163,7 +147,7 @@ const reportCard = (theme: Theme, pad: number, item: Row): Box => {
     box.addChild(new Text(`\n${output(theme, item.last)}`, 0, 0));
   }
 
-  if (error && item.id) {
+  if (error) {
     const reason = status.replace(/^exit (\d+)$/, 'Command exited with code $1');
     box.addChild(new Text(`\n${output(theme, reason)}`, 0, 0));
   }
@@ -172,8 +156,7 @@ const reportCard = (theme: Theme, pad: number, item: Row): Box => {
 };
 
 const renderMessage: MessageRenderer<Report> = (message, {expanded, outputPad}, theme) => {
-  const details = message.details ?? {};
-  const rows = details.rows ?? legacyRows(details);
+  const rows = message.details?.rows ?? [];
 
   if (expanded) {
     const bg = background(
@@ -405,7 +388,7 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
           const brief =
             name === 'bg_run' && id
               ? `Started background job ${displayId(id)}`
-              : (details?.brief ?? oldIds(text.split('\n')[0] ?? ''));
+              : (details?.brief ?? text.split('\n')[0] ?? '');
 
           const body = output(theme, expanded || context.isError ? text : brief);
           return name === 'bg_run' ? runPart(theme, context, body) : new Text(`\n${body}`, 0, 0);

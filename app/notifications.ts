@@ -1,6 +1,7 @@
 import {DEFAULT_MAX_BYTES, type ExtensionAPI, truncateTail} from '@earendil-works/pi-coding-agent';
 
 import {
+  commandPreview,
   displayId,
   duration,
   elapsed,
@@ -13,9 +14,9 @@ import {
 import {tail, TAIL_LINES} from './logs.ts';
 
 export interface Row {
-  kind: 'success' | 'stopped' | 'error' | 'warning' | 'match' | 'legacy';
-  id?: string;
-  name?: string;
+  kind: 'success' | 'stopped' | 'error' | 'warning' | 'match';
+  id: string;
+  name: string;
   status: string;
   last?: string | undefined;
 }
@@ -70,6 +71,11 @@ const row = (job: Job, kind: Row['kind'], status: string, last?: string): Row =>
   last: last?.slice(-MAX_PREVIEW),
 });
 
+const report = (job: Job): string => {
+  const command = commandPreview(job.command);
+  return summary(job, command === job.name ? '' : command);
+};
+
 const resultKind = (job: Job): Row['kind'] => {
   if (job.status === 'stopped') {
     return 'stopped';
@@ -91,7 +97,7 @@ const finish = (pi: ExtensionAPI, jobs: Job[], others: Job[] = []): void => {
     job.pending = false;
     const kind = resultKind(job);
 
-    const header = `Background job ${job.persistent ? '(persistent) ' : ''}finished: ${summary(job)}\nLast lines:\n`;
+    const header = `Background job ${job.persistent ? '(persistent) ' : ''}finished: ${report(job)}\nLast lines:\n`;
 
     const text = tail(
       job,
@@ -163,7 +169,7 @@ const watchdog = (pi: ExtensionAPI, due: Job[], now: number): void => {
     rows.push(row(job, 'warning', `silent for ${quiet}`));
 
     reports.push(
-      `No output for ${quiet}: ${summary(job)}\nPrevious silence checks: ${previous}. Next check in ${next}.`,
+      `No output for ${quiet}: ${report(job)}\nPrevious silence checks: ${previous}. Next check in ${next}.`,
     );
   }
 
@@ -178,8 +184,7 @@ const watchdog = (pi: ExtensionAPI, due: Job[], now: number): void => {
 
 const independent = (job: Job): boolean => Boolean(job.pattern) || job.persistent;
 
-const urgent = (job: Job): boolean =>
-  Boolean(job.failed || job.log.error) || job.status === 'stopped' || independent(job);
+const urgent = (job: Job): boolean => Boolean(job.pattern) || resultKind(job) !== 'success';
 
 const reportUrgent = (pi: ExtensionAPI, state: State, job: Job): void => {
   const successes = job.failed
@@ -206,7 +211,7 @@ export const tick = (pi: ExtensionAPI, state: State, now = Date.now()): boolean 
 
       if (job.log.error && !job.warned) {
         job.warned = true;
-        send(pi, [row(job, 'warning', 'log incomplete', job.log.error.message)], summary(job));
+        send(pi, [row(job, 'warning', 'log incomplete', job.log.error.message)], report(job));
       }
     } else if (job.pending && urgent(job)) {
       reportUrgent(pi, state, job);

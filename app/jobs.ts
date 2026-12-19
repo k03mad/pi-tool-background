@@ -1,27 +1,19 @@
-import type {BashOperations, BashToolInput, SessionEntry} from '@earendil-works/pi-coding-agent';
+import type {BashOperations, SessionEntry} from '@earendil-works/pi-coding-agent';
+import {type Static, Type} from 'typebox';
 
-import {asError, clean, lineReader, type Log, TAIL_LINES} from './logs.ts';
+import {asError, clean, createLog, lineReader, type Log, TAIL_LINES} from './logs.ts';
 
-export interface Args extends BashToolInput {
-  name?: string;
-  cwd?: string;
-  persistent?: boolean;
-  wake_on?: string;
-}
+export type Args = Static<typeof runParams>;
 
-export type Running = ReturnType<BashOperations['exec']>;
+type Running = ReturnType<BashOperations['exec']>;
 
-export interface Child {
+export interface Job {
   controller: AbortController;
   log: Log;
   started: number;
   lastOutput: number;
   pattern: RegExp | undefined;
-  last?: string | undefined;
-  output?: ((data: Buffer) => void) | undefined;
-}
-
-export interface Job extends Child {
+  last?: string;
   id: string;
   group: number;
   command: string;
@@ -59,16 +51,34 @@ const host = globalThis as typeof globalThis & {
 const RELOAD_GRACE_MS = 60_000;
 export const MAX_WAKES = 10;
 
+export const runParams = Type.Object({
+  command: Type.String({minLength: 1, description: 'Leave output unredirected for tracking.'}),
+  name: Type.Optional(Type.String({description: 'Job label, 3–5 words'})),
+  cwd: Type.Optional(Type.String({description: 'Absolute or relative to session cwd'})),
+  wake_on: Type.Optional(
+    Type.String({
+      description: `Output line regex; up to ${MAX_WAKES} wake-ups`,
+    }),
+  ),
+  persistent: Type.Optional(
+    Type.Boolean({
+      description:
+        'For services: silence checks stop after wake_on matches, or immediately if unset.',
+    }),
+  ),
+});
+
 export const displayId = (id: string): string => String(id).replace(/^(?:bg|#)?(\d+)$/i, '#$1');
 export const isRunning = (job: Job): boolean => job.status === 'running';
 
+export const commandPreview = (command: string): string => {
+  const text = clean(command.replaceAll(/\s+/gu, ' ')).trim();
+  const chars = [...text];
+  return chars.length > 150 ? `${chars.slice(0, 149).join('').trimEnd()}…` : text;
+};
+
 export const jobName = (args: {name?: unknown; command?: unknown}): string =>
-  clean(
-    String(args.name ?? '').trim() ||
-      String(args.command ?? '')
-        .trim()
-        .split('\n')[0],
-  );
+  clean(String(args.name ?? '')).trim() || commandPreview(String(args.command ?? ''));
 
 export const duration = (ms: number): string => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -88,11 +98,11 @@ export const duration = (ms: number): string => {
 
 export const elapsed = (job: Job): string => duration((job.ended ?? Date.now()) - job.started);
 
-export const summary = (job: Job): string =>
+export const summary = (job: Job, command = job.command): string =>
   [
     `${displayId(job.id)} ${job.name} [${job.status}, ${elapsed(job)}]`,
-    `Command: ${job.command}`,
-    `Log: ${job.log.path ?? 'unavailable'}`,
+    command && `Command: ${command}`,
+    `Log: ${job.log.path}`,
     job.error,
     job.log.error && `Log incomplete: ${job.log.error.message}`,
   ]
@@ -115,17 +125,11 @@ const settle = async (state: State, job: Job, running: Running): Promise<void> =
     job.status = `exit ${exitCode}`;
     job.failed = exitCode !== 0;
   } catch (err) {
-    const error = asError(err);
-    const timeout = /^timeout:([\d.]+)/u.exec(error.message);
     job.failed = !job.controller.signal.aborted;
+    job.status = job.failed ? 'failed' : 'stopped';
 
-    if (job.controller.signal.aborted) {
-      job.status = 'stopped';
-    } else if (timeout) {
-      job.status = `timeout ${timeout[1]}s`;
-    } else {
-      job.status = 'failed';
-      job.error = error.message;
+    if (job.failed) {
+      job.error = asError(err).message;
     }
   } finally {
     job.log.close();
@@ -133,16 +137,26 @@ const settle = async (state: State, job: Job, running: Running): Promise<void> =
     job.pending = true;
     job.matches = [];
     job.partial = '';
-    job.output = undefined;
     state.changed?.(job);
   }
 };
 
-export const track = (state: State, args: Args, child: Child, running: Running): Job => {
-  const id = `bg${state.next++}`;
+export const track = (
+  state: State,
+  args: Args,
+  pattern: RegExp | undefined,
+  run: (signal: AbortSignal, onData: (data: Buffer) => void) => Running,
+): Job => {
+  const log = createLog(state.sessionId);
+  const started = Date.now();
 
-  const job: Job = Object.assign(child, {
-    id,
+  const job: Job = {
+    controller: new AbortController(),
+    log,
+    started,
+    lastOutput: started,
+    pattern,
+    id: `bg${state.next++}`,
     group: state.group,
     command: args.command,
     name: jobName(args),
@@ -152,7 +166,7 @@ export const track = (state: State, args: Args, child: Child, running: Running):
     matches: [],
     wakes: 0,
     ready: false,
-  });
+  };
 
   const read = lineReader(line => {
     if (line.trim()) {
@@ -172,13 +186,14 @@ export const track = (state: State, args: Args, child: Child, running: Running):
     job.partialMatched = false;
   });
 
-  job.output = (data): void => {
+  const running = run(job.controller.signal, data => {
+    job.lastOutput = Date.now();
+    log.append(data);
     job.checks = 0;
     job.partial = read(data);
-  };
+  });
 
-  state.jobs.set(id, job);
-
+  state.jobs.set(job.id, job);
   job.done = settle(state, job, running);
 
   state.changed?.();
@@ -193,28 +208,12 @@ export const restoreNumber = (state: State, entries: SessionEntry[]): void => {
 
     const msg = entry.message;
 
-    if (msg.role !== 'toolResult' || msg.isError) {
+    if (msg.role !== 'toolResult' || msg.toolName !== 'bg_run' || msg.isError) {
       continue;
     }
 
-    const details = msg.details as {id?: string; backgroundId?: string} | undefined;
-    let id: string | undefined;
-
-    if (msg.toolName === 'bg_run') {
-      id = details?.id;
-    }
-
-    if (msg.toolName === 'bash') {
-      const first = msg.content[0];
-
-      id =
-        details?.backgroundId ??
-        /moved to the background as ((?:bg|#)\d+)\b/u.exec(
-          first?.type === 'text' ? first.text : '',
-        )?.[1];
-    }
-
-    const n = Number(/^(?:bg|#)(\d+)$/u.exec(id ?? '')?.[1]);
+    const details = msg.details as {id: string} | undefined;
+    const n = Number(/^bg(\d+)$/u.exec(details?.id ?? '')?.[1]);
 
     if (Number.isSafeInteger(n)) {
       state.next = Math.max(n + 1, state.next);
@@ -234,8 +233,6 @@ export const startSession = (sessionId: string): State => {
 };
 
 export const endSession = (state: State, reload: boolean): void => {
-  state.changed = undefined;
-
   const stop = (): void => {
     for (const job of state.jobs.values()) {
       if (isRunning(job)) {

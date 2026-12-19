@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0]
+
+### Changed
+
+- **Breaking:** Regular `bash` commands stay in the foreground instead of moving to the background after two minutes. Use `bg_run` for long commands, polling and waiting.
+- Job names and notifications now use compact previews of long or multiline commands. `bg_status` still shows the full command.
+
 ## [0.1.9]
 
 ### Changed

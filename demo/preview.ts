@@ -4,7 +4,6 @@ import path from 'node:path';
 import type {ExtensionAPI, ExtensionContext} from '@earendil-works/pi-coding-agent';
 
 import {startSession} from '../app/jobs.ts';
-import {createLog} from '../app/logs.ts';
 import {installWidget} from '../app/widget.ts';
 
 const previews = [
@@ -32,8 +31,6 @@ export default (pi: ExtensionAPI): void => {
 
         const index = state.jobs.size;
         const id = `bg${index + 1}`;
-        const log = createLog(state.sessionId);
-        log.path = path.join(tmpdir(), 'tests.txt');
 
         state.jobs.set(id, {
           id,
@@ -41,7 +38,15 @@ export default (pi: ExtensionAPI): void => {
           name: String(part.arguments['name']),
           command: String(part.arguments['command']),
           controller: new AbortController(),
-          log,
+          log: {
+            path: path.join(tmpdir(), 'tests.txt'),
+            append() {
+              // the demo only reads a prepared log
+            },
+            close() {
+              // no open file descriptor
+            },
+          },
           status: 'running',
           started: now - (49 - index) * 1000,
           lastOutput: now,

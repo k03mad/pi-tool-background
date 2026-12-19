@@ -1,6 +1,5 @@
 import {
   type AgentToolResult,
-  createBashToolDefinition,
   type ExtensionAPI,
   type ExtensionContext,
   truncateTail,
@@ -14,8 +13,8 @@ import {
   endSession,
   findJob,
   isRunning,
-  MAX_WAKES,
   restoreNumber,
+  runParams,
   startSession,
   type State,
   summary,
@@ -41,7 +40,6 @@ export default function toolBackground(pi: ExtensionAPI): void {
   let state: State;
   let unsubscribe: () => void;
   let disposeWidget: (() => void) | undefined;
-  let wrapped = false;
 
   const restore = (_event: unknown, ctx: ExtensionContext): void => {
     const entries = ctx.sessionManager.getBranch();
@@ -52,22 +50,6 @@ export default function toolBackground(pi: ExtensionAPI): void {
   pi.on('session_start', (event, ctx) => {
     state = startSession(ctx.sessionManager.getSessionId());
     restore(event, ctx);
-    const bash = pi.getAllTools().find(tool => tool.name === 'bash');
-
-    if (
-      !wrapped &&
-      bash?.sourceInfo.path === 'builtin:bash' &&
-      pi.getActiveTools().includes('bash')
-    ) {
-      pi.registerTool({
-        ...createBashToolDefinition(ctx.cwd),
-        execute: (id, args, signal, update, context) =>
-          executeShell(state, pi.getSettings(), id, args, signal, update, context, false),
-      });
-
-      wrapped = true;
-    }
-
     const widget = ctx.mode === 'tui' ? installWidget(ctx, state) : undefined;
     disposeWidget = widget?.dispose;
     unsubscribe = listen(pi, state, () => widget?.redraw());
@@ -96,43 +78,21 @@ export default function toolBackground(pi: ExtensionAPI): void {
     description: 'Run a shell command in the background. Returns a job ID and log path.',
     promptSnippet: 'Run commands in the background',
     promptGuidelines: [
-      'Use bg_run for commands expected to run over 30s or indefinitely. It notifies you on completion; do not sleep or poll to wait.',
+      'Use bg_run for polling, waiting, and commands expected to run over 30s or indefinitely. It notifies you on completion; do not sleep or poll for job status.',
     ],
     executionMode: 'sequential',
-    parameters: Type.Object({
-      command: Type.String({minLength: 1, description: 'Leave output unredirected for tracking.'}),
-      name: Type.Optional(Type.String({description: 'Job label, 3–5 words'})),
-      cwd: Type.Optional(Type.String({description: 'Absolute or relative to session cwd'})),
-      wake_on: Type.Optional(
-        Type.String({
-          description: `Output line regex; up to ${MAX_WAKES} wake-ups`,
-        }),
-      ),
-      persistent: Type.Optional(
-        Type.Boolean({
-          description:
-            'For services: silence checks stop after wake_on matches, or immediately if unset.',
-        }),
-      ),
-    }),
+    parameters: runParams,
     ...render.tool('bg_run'),
     execute(id, args, signal, _update, ctx) {
-      const tools = pi.getAllTools();
+      const bash = pi.getAllTools().find(tool => tool.name === 'bash');
 
-      const source = (name: string): string | undefined =>
-        tools.find(tool => tool.name === name)?.sourceInfo.path;
-
-      if (
-        !wrapped ||
-        !pi.getActiveTools().includes('bash') ||
-        source('bash') !== source('bg_run')
-      ) {
+      if (bash?.sourceInfo.path !== 'builtin:bash' || !pi.getActiveTools().includes('bash')) {
         throw new Error(
           'bg_run requires the built-in bash backend; bash is unavailable or overridden by another extension.',
         );
       }
 
-      return executeShell(state, pi.getSettings(), id, args, signal, undefined, ctx, true);
+      return executeShell(state, pi.getSettings(), id, args, signal, ctx);
     },
   });
 

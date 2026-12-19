@@ -1,6 +1,6 @@
 /* oxlint-disable node/no-sync -- Pi's output callbacks and widget renders are synchronous. */
 import {hash, randomUUID} from 'node:crypto';
-import {closeSync, fstatSync, mkdirSync, openSync, readSync, unlinkSync, writeSync} from 'node:fs';
+import {closeSync, fstatSync, mkdirSync, openSync, readSync, writeSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {StringDecoder} from 'node:string_decoder';
@@ -20,14 +20,12 @@ export const clean = (value: unknown): string =>
     .replaceAll(/[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu, '');
 
 export interface Log {
-  path?: string;
+  path: string;
   error?: Error;
-  open: () => string;
   append: (data: Buffer) => void;
-  close: (discard?: boolean) => void;
+  close: () => void;
 }
 
-// Short foreground commands need no file. Spill before handoff so the prefix is never lost.
 export const createLog = (sessionId: string): Log => {
   const id = /^[a-z0-9][\w.-]*$/i.test(sessionId)
     ? sessionId
@@ -38,86 +36,37 @@ export const createLog = (sessionId: string): Log => {
     'tool-background',
   );
 
-  let fd: number | undefined;
-  let chunks: Buffer[] = [];
-  let size = 0;
-
-  const write = (data: Buffer): void => {
-    if (fd === undefined) {
-      throw new Error('Log is closed');
-    }
-
-    for (let offset = 0; offset < data.length;) {
-      const n = writeSync(fd, data, offset, data.length - offset);
-
-      if (!n) {
-        throw new Error('Empty log write');
-      }
-
-      offset += n;
-    }
-  };
+  mkdirSync(dir, {recursive: true, mode: 0o700});
+  const file = path.join(dir, `${randomUUID()}.log`);
+  const fd = openSync(file, 'wx', 0o600);
 
   const log: Log = {
-    open() {
-      if (log.error) {
-        throw log.error;
-      }
-
-      if (log.path) {
-        return log.path;
-      }
-
-      mkdirSync(dir, {recursive: true, mode: 0o700});
-      const file = path.join(dir, `${randomUUID()}.log`);
-      fd = openSync(file, 'wx', 0o600);
-      log.path = file;
-
-      for (const chunk of chunks) {
-        write(chunk);
-      }
-
-      chunks = [];
-      return file;
-    },
+    path: file,
     append(data) {
       if (log.error) {
         return;
       }
 
       try {
-        size += data.length;
+        for (let offset = 0; offset < data.length;) {
+          const n = writeSync(fd, data, offset, data.length - offset);
 
-        if (fd === undefined && size <= DEFAULT_MAX_BYTES) {
-          chunks.push(data);
-        } else {
-          if (fd === undefined) {
-            log.open();
+          if (!n) {
+            throw new Error('Empty log write');
           }
 
-          write(data);
+          offset += n;
         }
       } catch (err) {
         log.error = asError(err);
-        log.close();
       }
     },
-    close(discard = false) {
-      chunks = [];
-
+    close() {
       try {
-        if (fd !== undefined) {
-          closeSync(fd);
-        }
-
-        if (discard && log.path) {
-          unlinkSync(log.path);
-        }
+        closeSync(fd);
       } catch (err) {
         log.error ??= asError(err);
       }
-
-      fd = undefined;
     },
   };
 
@@ -152,15 +101,7 @@ export interface Page {
 }
 
 // The viewer pins a byte offset, not a line number relative to a moving tail.
-export const readRows = (
-  file: string | undefined,
-  anchor: number | undefined,
-  count: number,
-): Page => {
-  if (!file) {
-    throw new Error('Log unavailable');
-  }
-
+export const readRows = (file: string, anchor: number | undefined, count: number): Page => {
   const fd = openSync(file, 'r');
 
   try {
@@ -202,10 +143,6 @@ export const readRows = (
 };
 
 export const tail = (job: {log: Log}, count = TAIL_LINES, maxBytes = DEFAULT_MAX_BYTES): string => {
-  if (!job.log.path) {
-    return `(log unavailable: ${job.log.error?.message})`;
-  }
-
   try {
     const page = readRows(job.log.path, undefined, -Math.min(count, DEFAULT_MAX_LINES));
     const text = truncateTail(page.lines.join('\n').trimEnd(), {maxBytes});
