@@ -19,7 +19,7 @@ pi install npm:@k03mad/pi-tool-background
 
 ## Features
 
-- Pi uses `bg_run` for polling, waiting and commands expected to run for more than 30 seconds or indefinitely. Regular `bash` commands stay in the foreground.
+- Pi uses `bg_run` for polling, waiting and commands expected to run for more than 30 seconds or indefinitely.
 - A live panel above the editor shows each job’s name, elapsed time and latest output. In fullscreen mode, click a job to scroll through its log.
 - Pi gets notified when a job finishes, goes quiet or prints a line it’s waiting for, such as a server’s startup message.
 - Jobs keep running through `/reload` and stop when you switch sessions or quit Pi.
