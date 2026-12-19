@@ -7,7 +7,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import {Type} from 'typebox';
 
-import {AUTO_SECONDS, executeShell} from './app/bash.ts';
+import {executeShell} from './app/bash.ts';
 import {
   displayId,
   elapsed,
@@ -93,34 +93,24 @@ export default function toolBackground(pi: ExtensionAPI): void {
   pi.registerTool({
     name: 'bg_run',
     label: 'Background',
-    description: `Start a shell command and return its job ID and log path. Completion includes the exit status and last ${TAIL_LINES} lines (up to 50 KB).`,
-    promptSnippet: 'Run a command in the background',
+    description: 'Run a shell command in the background. Returns a job ID and log path.',
     promptGuidelines: [
-      `Use bg_run for commands expected to take more than 30 seconds or run indefinitely. Use bash for quick commands. A bash command still running after ${AUTO_SECONDS} seconds moves to the background; explicit timeouts still stop it.`,
-      'bg_run automatically notifies you on completion. Continue independent work or end your turn. Do not sleep or poll to wait for results.',
-      'Use bg_run with persistent for long-running services such as dev servers and watchers. Use wake_on to react to specific output before a job finishes.',
-      'bg_run captures stdout and stderr in a log file. Redirecting output prevents progress tracking and wake_on matching.',
+      'Use bg_run for commands expected to run over 30s or indefinitely. It notifies you on completion; do not sleep or poll to wait.',
     ],
     executionMode: 'sequential',
     parameters: Type.Object({
-      command: Type.String({minLength: 1}),
-      name: Type.Optional(
-        Type.String({description: 'Short job name for the widget, preferably 3–5 words'}),
-      ),
-      cwd: Type.Optional(
-        Type.String({
-          description: 'Working directory relative to the session cwd, or an absolute path',
-        }),
-      ),
+      command: Type.String({minLength: 1, description: 'Leave output unredirected for tracking.'}),
+      name: Type.Optional(Type.String({description: 'Job label, 3–5 words'})),
+      cwd: Type.Optional(Type.String({description: 'Absolute or relative to session cwd'})),
       wake_on: Type.Optional(
         Type.String({
-          description: `Regex to match against output lines; batched per second, up to ${MAX_WAKES} wake-ups`,
+          description: `Output line regex; up to ${MAX_WAKES} wake-ups`,
         }),
       ),
       persistent: Type.Optional(
         Type.Boolean({
           description:
-            'Long-lived service. Disable silence checks after the first match, or immediately without wake_on.',
+            'For services: silence checks stop after wake_on matches, or immediately if unset.',
         }),
       ),
     }),
@@ -148,12 +138,11 @@ export default function toolBackground(pi: ExtensionAPI): void {
   pi.registerTool({
     name: 'bg_status',
     label: 'Background status',
-    description:
-      'List background jobs or show one job and its log tail (up to 2000 lines / 50 KB).',
+    description: 'List jobs or show one job and its log tail (max 2000 lines / 50 KB).',
     parameters: Type.Object({
       id: Type.Optional(jobId),
       lines: Type.Optional(
-        Type.Integer({minimum: 1, description: `Number of lines, default ${TAIL_LINES}`}),
+        Type.Integer({minimum: 1, description: `Tail length, default ${TAIL_LINES}`}),
       ),
     }),
     ...render.tool('bg_status'),
@@ -181,7 +170,7 @@ export default function toolBackground(pi: ExtensionAPI): void {
   pi.registerTool({
     name: 'bg_kill',
     label: 'Background kill',
-    description: 'Stop a background job and its child processes.',
+    description: 'Stop a job and its child processes.',
     parameters: Type.Object({id: jobId}),
     ...render.tool('bg_kill'),
     async execute(_id, args) {
