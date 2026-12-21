@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.3]
+
+### Changed
+
+- Added Thomas van Dongen’s copyright notice for `pi-background` to the MIT license.
+
 ## [0.2.2]
 
 ### Changed
