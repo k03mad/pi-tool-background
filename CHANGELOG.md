@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.4]
+
+### Fixed
+
+- Resuming a session no longer reuses background job numbers from other branches of the same session.
+
 ## [0.2.3]
 
 ### Changed

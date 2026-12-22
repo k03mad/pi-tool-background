@@ -1,7 +1,6 @@
 import {
   type AgentToolResult,
   type ExtensionAPI,
-  type ExtensionContext,
   truncateTail,
 } from '@earendil-works/pi-coding-agent';
 import {Type} from 'typebox';
@@ -41,21 +40,18 @@ export default function toolBackground(pi: ExtensionAPI): void {
   let unsubscribe: () => void;
   let disposeWidget: (() => void) | undefined;
 
-  const restore = (_event: unknown, ctx: ExtensionContext): void => {
-    const entries = ctx.sessionManager.getBranch();
-    restoreNumber(state, entries);
-    render.restore(entries);
-  };
-
-  pi.on('session_start', (event, ctx) => {
+  pi.on('session_start', (_, ctx) => {
     state = startSession(ctx.sessionManager.getSessionId());
-    restore(event, ctx);
+    restoreNumber(state, ctx.sessionManager.getEntries());
+    render.restore(ctx.sessionManager.getBranch());
     const widget = ctx.mode === 'tui' ? installWidget(ctx, state) : undefined;
     disposeWidget = widget?.dispose;
     unsubscribe = listen(pi, state, () => widget?.redraw());
   });
 
-  pi.on('session_tree', restore);
+  pi.on('session_tree', (_, ctx) => {
+    render.restore(ctx.sessionManager.getBranch());
+  });
 
   pi.on('agent_start', () => {
     state.group++;
