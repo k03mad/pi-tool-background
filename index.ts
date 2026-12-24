@@ -12,6 +12,7 @@ import {
   endSession,
   findJob,
   isRunning,
+  jobStatus,
   restoreNumber,
   runParams,
   startSession,
@@ -120,7 +121,7 @@ export default function toolBackground(pi: ExtensionAPI): void {
       const last = job.error || job.partial?.trim() || job.last;
 
       return result(`${summary(job)}\n${tail(job, args.lines)}`, {
-        brief: [job.status, elapsed(job), last].filter(Boolean).join(' · '),
+        brief: [jobStatus(job), elapsed(job), last].filter(Boolean).join(' · '),
       });
     },
   });
@@ -136,14 +137,16 @@ export default function toolBackground(pi: ExtensionAPI): void {
       const job = findJob(state, args.id);
 
       if (!isRunning(job)) {
-        return result(`${displayId(job.id)} already ${job.status}`);
+        return result(`${displayId(job.id)} already ${jobStatus(job)}`);
       }
 
       job.controller.abort();
       await job.done;
 
-      return result(`${displayId(job.id)} ${job.status}`, {
-        brief: job.status === 'stopped' ? 'Stopped' : job.status,
+      const status = jobStatus(job);
+
+      return result(`${displayId(job.id)} ${status}`, {
+        brief: status === 'stopped' ? 'Stopped' : status,
       });
     },
   });

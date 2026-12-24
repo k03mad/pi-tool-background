@@ -50,6 +50,7 @@ const host = globalThis as typeof globalThis & {
 
 const RELOAD_GRACE_MS = 60_000;
 export const MAX_WAKES = 10;
+export const USER_STOP = 'stopped by user';
 
 export const runParams = Type.Object({
   command: Type.String({minLength: 1, description: 'Leave output unredirected for tracking.'}),
@@ -70,6 +71,9 @@ export const runParams = Type.Object({
 
 export const displayId = (id: string): string => String(id).replace(/^(?:bg|#)?(\d+)$/i, '#$1');
 export const isRunning = (job: Job): boolean => job.status === 'running';
+
+export const jobStatus = (job: Job): string =>
+  job.status === 'stopped' && job.controller.signal.reason === USER_STOP ? USER_STOP : job.status;
 
 export const commandPreview = (command: string): string => {
   const text = clean(command.replaceAll(/\s+/gu, ' ')).trim();
@@ -100,7 +104,7 @@ export const elapsed = (job: Job): string => duration((job.ended ?? Date.now()) 
 
 export const summary = (job: Job, command = job.command): string =>
   [
-    `${displayId(job.id)} ${job.name} [${job.status}, ${elapsed(job)}]`,
+    `${displayId(job.id)} ${job.name} [${jobStatus(job)}, ${elapsed(job)}]`,
     command && `Command: ${command}`,
     `Log: ${job.log.path}`,
     job.error,

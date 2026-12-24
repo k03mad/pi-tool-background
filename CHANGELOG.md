@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0]
+
+### Added
+
+- In fullscreen mode, expand a job and click `[Stop]` to stop it and its child processes. Pi wakes up, sees `stopped by user`, and is told not to restart the job unless you ask.
+
 ## [0.2.4]
 
 ### Fixed

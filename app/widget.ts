@@ -7,12 +7,16 @@ import {
   visibleWidth,
 } from '@earendil-works/pi-tui';
 
-import {displayId, elapsed, isRunning, type Job, type State} from './jobs.ts';
+import {displayId, elapsed, isRunning, type Job, type State, USER_STOP} from './jobs.ts';
 import {asError, clean, readRows} from './logs.ts';
 import {silence} from './notifications.ts';
 
 const MAX_VISIBLE = 3;
 const LOG_ROW = Symbol('log');
+const STOP = '[Stop]';
+const STOP_WIDTH = visibleWidth(STOP);
+
+type Target = {job: Job; stopX: number | undefined} | typeof LOG_ROW | null;
 
 const fitName = (name: string, width: number): string => {
   if (visibleWidth(name) <= width) {
@@ -100,7 +104,7 @@ export const installWidget = (
   ctx.ui.setWidget('background-jobs', (tui, theme): Component => {
     let expanded = false;
     let view: LogView | undefined;
-    let targets: (Job | typeof LOG_ROW | null)[] = [];
+    let targets: Target[] = [];
     redraw = (): void => tui.requestRender();
 
     return {
@@ -124,8 +128,19 @@ export const installWidget = (
           if (target === null) {
             expanded = !expanded;
             view = undefined;
-          } else if (isRunning(target)) {
-            view = view?.job === target ? undefined : logView(target);
+          } else if (isRunning(target.job)) {
+            const {job, stopX} = target;
+
+            if (
+              stopX !== undefined &&
+              event.x >= stopX &&
+              event.x < stopX + STOP_WIDTH &&
+              (event.clickCount ?? 1) === 1
+            ) {
+              job.controller.abort(USER_STOP);
+            } else {
+              view = view?.job === job ? undefined : logView(job);
+            }
           }
         }
 
@@ -181,19 +196,32 @@ export const installWidget = (
             theme.fg('toolTitle', `${displayId(job.id)} `);
 
           const time = theme.fg('dim', ` · ${elapsed(job)}`);
-          const available = width - visibleWidth(prefix) - visibleWidth(time);
+          const prefixWidth = visibleWidth(prefix);
+
+          const stopX =
+            open && !job.controller.signal.aborted && width - STOP_WIDTH > prefixWidth
+              ? width - STOP_WIDTH
+              : undefined;
+
+          const titleWidth = stopX === undefined ? width : stopX - 1;
+          const available = titleWidth - prefixWidth - visibleWidth(time);
           const preview = text && available >= 8 ? ` · ${text}` : '';
           const reserved = Math.min(visibleWidth(preview), Math.floor(available / 2));
           const name = fitName(job.name, available - reserved);
 
-          lines.push(
+          const title =
             prefix +
-              theme.fg('toolTitle', name) +
-              time +
-              (preview ? theme.fg(warning ? 'warning' : 'dim', preview) : ''),
+            theme.fg('toolTitle', name) +
+            time +
+            (preview ? theme.fg(warning ? 'warning' : 'dim', preview) : '');
+
+          lines.push(
+            stopX === undefined
+              ? title
+              : `${truncateToWidth(title, titleWidth, '…', true)} ${theme.fg('error', STOP)}`,
           );
 
-          targets.push(job);
+          targets.push({job, stopX});
 
           if (open && view) {
             for (const line of view.lines(height, theme)) {

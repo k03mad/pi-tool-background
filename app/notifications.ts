@@ -7,9 +7,11 @@ import {
   elapsed,
   isRunning,
   type Job,
+  jobStatus,
   MAX_WAKES,
   type State,
   summary,
+  USER_STOP,
 } from './jobs.ts';
 import {tail, TAIL_LINES} from './logs.ts';
 
@@ -32,7 +34,8 @@ const MAX_PREVIEW = 500;
 const threshold = (checks: number): number =>
   (CHECKS[checks] ?? (checks - CHECKS.length + 1) * REPEAT_MINUTES) * MINUTE;
 
-const watched = (job: Job): boolean => !job.persistent || (Boolean(job.pattern) && !job.ready);
+const watched = (job: Job): boolean =>
+  !job.controller.signal.aborted && (!job.persistent || (Boolean(job.pattern) && !job.ready));
 
 export const silence = (job: Job, now: number): string | undefined =>
   watched(job) && now - job.lastOutput >= threshold(0) ? duration(now - job.lastOutput) : undefined;
@@ -92,12 +95,20 @@ const finish = (pi: ExtensionAPI, jobs: Job[], others: Job[] = []): void => {
   const rows = [];
   const reports = [];
   const budget = Math.floor(DEFAULT_MAX_BYTES / jobs.length);
+  let triggerTurn = false;
 
   for (const job of jobs) {
     job.pending = false;
     const kind = resultKind(job);
+    const status = jobStatus(job);
+    triggerTurn ||= kind !== 'stopped' || status === USER_STOP;
 
-    const header = `Background job ${job.persistent ? '(persistent) ' : ''}finished: ${report(job)}\nLast lines:\n`;
+    const outcome =
+      status === USER_STOP
+        ? `stopped by the user: ${report(job)}\nDo not wait for this job or restart it unless explicitly requested. Continue any remaining work that does not depend on it.`
+        : `finished: ${report(job)}`;
+
+    const header = `Background job ${job.persistent ? '(persistent) ' : ''}${outcome}\nLast lines:\n`;
 
     const text = tail(
       job,
@@ -106,7 +117,7 @@ const finish = (pi: ExtensionAPI, jobs: Job[], others: Job[] = []): void => {
     );
 
     const last = job.error || job.log.error?.message || text.split('\n').at(-1);
-    rows.push(row(job, kind, `${job.status} · ${elapsed(job)}`, last));
+    rows.push(row(job, kind, `${status} · ${elapsed(job)}`, last));
     reports.push(header + text);
   }
 
@@ -114,12 +125,7 @@ const finish = (pi: ExtensionAPI, jobs: Job[], others: Job[] = []): void => {
     reports.push(`Still running: ${others.map(job => displayId(job.id)).join(', ')}.`);
   }
 
-  send(
-    pi,
-    rows,
-    reports.join('\n\n'),
-    rows.some(item => item.kind !== 'stopped'),
-  );
+  send(pi, rows, reports.join('\n\n'), triggerTurn);
 };
 
 const matches = (pi: ExtensionAPI, job: Job): void => {
@@ -203,6 +209,11 @@ export const tick = (pi: ExtensionAPI, state: State, now = Date.now()): boolean 
   for (const job of state.jobs.values()) {
     if (isRunning(job)) {
       running.push(job);
+
+      if (job.controller.signal.aborted) {
+        continue;
+      }
+
       matches(pi, job);
 
       if (watched(job) && now - job.lastOutput >= threshold(job.checks)) {
