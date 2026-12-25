@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.2]
+
+### Changed
+
+- The widget now shows job IDs as `BG:1` instead of `#1`, including in dependency lists. Background tools accept both formats.
+
 ## [0.4.1]
 
 ### Changed

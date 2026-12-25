@@ -95,21 +95,25 @@ export const runParams = Type.Object({
   ),
 });
 
-export const displayId = (id: string): string => String(id).replace(/^(?:bg|#)?(\d+)$/i, '#$1');
+export const displayId = (id: string, prefix = '#'): string =>
+  String(id).replace(/^(?:bg:?|#)?(\d+)$/i, `${prefix}$1`);
+
 export const isRunning = (job: Job): boolean => job.status === 'running';
 
 export const isActive = (job: Job): boolean => isRunning(job) || job.status === 'waiting';
 
-const ids = (jobs: Job[]): string => jobs.map(job => displayId(job.id)).join(', ');
+const ids = (jobs: Job[], prefix?: string): string =>
+  jobs.map(job => displayId(job.id, prefix)).join(', ');
 
-export const jobStatus = (job: Job): string => {
+export const jobStatus = (job: Job, prefix?: string): string => {
   if (job.status === 'waiting') {
-    return `waiting for ${ids(job.dependencies?.filter(parent => isActive(parent)) ?? [])}`;
+    const pending = job.dependencies?.filter(parent => isActive(parent)) ?? [];
+    return `waiting for ${ids(pending, prefix)}`;
   }
 
   if (job.skippedBy) {
     const parent = job.skippedBy;
-    return `skipped: ${displayId(parent.id)} ${parent.status}`;
+    return `skipped: ${displayId(parent.id, prefix)} ${parent.status}`;
   }
 
   return job.status === 'stopped' && job.controller.signal.reason === USER_STOP

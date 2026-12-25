@@ -21,6 +21,7 @@ import {
 import {asError, clean, readRows} from './logs.ts';
 import {silence} from './notifications.ts';
 
+const ID_PREFIX = 'BG:';
 const MAX_VISIBLE = 3;
 const LOG_ROW = Symbol('log');
 const STOP = '[stop]';
@@ -206,9 +207,10 @@ export const installWidget = (
           const prefix =
             indent +
             theme.fg('accent', open ? '▼ ' : '▶ ') +
-            theme.fg('toolTitle', `${displayId(job.id)} `);
+            theme.fg('toolTitle', `${displayId(job.id, ID_PREFIX)} `);
 
-          const time = theme.fg('dim', ` · ${isRunning(job) ? elapsed(job) : jobStatus(job)}`);
+          const status = isRunning(job) ? elapsed(job) : jobStatus(job, ID_PREFIX);
+          const time = theme.fg('dim', ` · ${status}`);
           const prefixWidth = visibleWidth(prefix);
 
           const stopX =
