@@ -7,13 +7,23 @@ import {
   visibleWidth,
 } from '@earendil-works/pi-tui';
 
-import {displayId, elapsed, isRunning, type Job, type State, USER_STOP} from './jobs.ts';
+import {
+  displayId,
+  elapsed,
+  isActive,
+  isRunning,
+  type Job,
+  jobStatus,
+  type State,
+  stopJob,
+  USER_STOP,
+} from './jobs.ts';
 import {asError, clean, readRows} from './logs.ts';
 import {silence} from './notifications.ts';
 
 const MAX_VISIBLE = 3;
 const LOG_ROW = Symbol('log');
-const STOP = '[Stop]';
+const STOP = '[stop]';
 const STOP_WIDTH = visibleWidth(STOP);
 
 type Target = {job: Job; stopX: number | undefined} | typeof LOG_ROW | null;
@@ -128,7 +138,7 @@ export const installWidget = (
           if (target === null) {
             expanded = !expanded;
             view = undefined;
-          } else if (isRunning(target.job)) {
+          } else if (isActive(target.job)) {
             const {job, stopX} = target;
 
             if (
@@ -137,7 +147,7 @@ export const installWidget = (
               event.x < stopX + STOP_WIDTH &&
               (event.clickCount ?? 1) === 1
             ) {
-              job.controller.abort(USER_STOP);
+              stopJob(state, job, USER_STOP);
             } else {
               view = view?.job === job ? undefined : logView(job);
             }
@@ -148,9 +158,9 @@ export const installWidget = (
         return {handled: true};
       },
       render(width): string[] {
-        const jobs = [...state.jobs.values()].filter(job => isRunning(job));
+        const jobs = [...state.jobs.values()].filter(job => isActive(job));
 
-        if (view && !isRunning(view.job)) {
+        if (view && !isActive(view.job)) {
           view = undefined;
         }
 
@@ -163,12 +173,15 @@ export const installWidget = (
             expanded = true;
           }
 
+          const running = jobs.filter(job => isRunning(job)).length;
+          const waiting = jobs.length - running;
+          const counts = waiting ? ` · ${running} running · ${waiting} waiting` : '';
           const quiet = jobs.filter(job => silence(job, now)).length;
           const warning = quiet ? theme.fg('warning', ` · ${quiet} silent`) : '';
 
           lines.push(
             theme.fg('accent', expanded ? '▾ ' : '▸ ') +
-              theme.fg('toolTitle', `${jobs.length} jobs`) +
+              theme.fg('toolTitle', `${jobs.length} jobs${counts}`) +
               warning,
           );
 
@@ -195,7 +208,7 @@ export const installWidget = (
             theme.fg('accent', open ? '▾ ' : '▸ ') +
             theme.fg('toolTitle', `${displayId(job.id)} `);
 
-          const time = theme.fg('dim', ` · ${elapsed(job)}`);
+          const time = theme.fg('dim', ` · ${isRunning(job) ? elapsed(job) : jobStatus(job)}`);
           const prefixWidth = visibleWidth(prefix);
 
           const stopX =
@@ -223,7 +236,7 @@ export const installWidget = (
 
           targets.push({job, stopX});
 
-          if (open && view) {
+          if (open && view && isRunning(job)) {
             for (const line of view.lines(height, theme)) {
               lines.push(`${indent}  ${line}`);
               targets.push(LOG_ROW);

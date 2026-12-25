@@ -40,6 +40,9 @@ export default (pi: ExtensionAPI): void => {
           controller: new AbortController(),
           log: {
             path: path.join(tmpdir(), 'tests.txt'),
+            open() {
+              // the demo uses an existing file
+            },
             append() {
               // the demo only reads a prepared log
             },

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0]
+
+### Added
+
+- `bg_run` can queue a command with `depends_on` until other jobs succeed. Use `on_failure: "run"` to run after errors too. Stopped or skipped jobs always block their dependents.
+- The live panel and `bg_status` show which jobs are waiting and why. Queued jobs survive `/reload` and can be cancelled with `[stop]` or `bg_kill`.
+
+### Changed
+
+- The widget’s `[Stop]` button is now `[stop]`.
+- Pi now gets a reminder to leave output unredirected for automatic logging, live output and silence alerts.
+
 ## [0.3.0]
 
 ### Added

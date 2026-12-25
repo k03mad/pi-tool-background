@@ -22,6 +22,7 @@ export const clean = (value: unknown): string =>
 export interface Log {
   path: string;
   error?: Error;
+  open: () => void;
   append: (data: Buffer) => void;
   close: () => void;
 }
@@ -36,14 +37,16 @@ export const createLog = (sessionId: string): Log => {
     'tool-background',
   );
 
-  mkdirSync(dir, {recursive: true, mode: 0o700});
-  const file = path.join(dir, `${randomUUID()}.log`);
-  const fd = openSync(file, 'wx', 0o600);
+  let fd: number | undefined;
 
   const log: Log = {
-    path: file,
+    path: path.join(dir, `${randomUUID()}.log`),
+    open() {
+      mkdirSync(dir, {recursive: true, mode: 0o700});
+      fd = openSync(log.path, 'wx', 0o600);
+    },
     append(data) {
-      if (log.error) {
+      if (fd === undefined || log.error) {
         return;
       }
 
@@ -62,8 +65,13 @@ export const createLog = (sessionId: string): Log => {
       }
     },
     close() {
+      if (fd === undefined) {
+        return;
+      }
+
       try {
         closeSync(fd);
+        fd = undefined;
       } catch (err) {
         log.error ??= asError(err);
       }

@@ -16,7 +16,7 @@ import {
 import {tail, TAIL_LINES} from './logs.ts';
 
 export interface Row {
-  kind: 'success' | 'stopped' | 'error' | 'warning' | 'match';
+  kind: 'success' | 'stopped' | 'skipped' | 'error' | 'warning' | 'match';
   id: string;
   name: string;
   status: string;
@@ -35,7 +35,9 @@ const threshold = (checks: number): number =>
   (CHECKS[checks] ?? (checks - CHECKS.length + 1) * REPEAT_MINUTES) * MINUTE;
 
 const watched = (job: Job): boolean =>
-  !job.controller.signal.aborted && (!job.persistent || (Boolean(job.pattern) && !job.ready));
+  isRunning(job) &&
+  !job.controller.signal.aborted &&
+  (!job.persistent || (Boolean(job.pattern) && !job.ready));
 
 export const silence = (job: Job, now: number): string | undefined =>
   watched(job) && now - job.lastOutput >= threshold(0) ? duration(now - job.lastOutput) : undefined;
@@ -80,8 +82,8 @@ const report = (job: Job): string => {
 };
 
 const resultKind = (job: Job): Row['kind'] => {
-  if (job.status === 'stopped') {
-    return 'stopped';
+  if (job.status === 'stopped' || job.status === 'skipped') {
+    return job.status;
   }
 
   if (job.failed || job.log.error) {
@@ -101,6 +103,13 @@ const finish = (pi: ExtensionAPI, jobs: Job[], others: Job[] = []): void => {
     job.pending = false;
     const kind = resultKind(job);
     const status = jobStatus(job);
+
+    if (kind === 'skipped') {
+      rows.push(row(job, kind, status));
+      reports.push(`Background job ${report(job)}`);
+      continue;
+    }
+
     triggerTurn ||= kind !== 'stopped' || status === USER_STOP;
 
     const outcome =
@@ -108,7 +117,15 @@ const finish = (pi: ExtensionAPI, jobs: Job[], others: Job[] = []): void => {
         ? `stopped by the user: ${report(job)}\nDo not wait for this job or restart it unless explicitly requested. Continue any remaining work that does not depend on it.`
         : `finished: ${report(job)}`;
 
-    const header = `Background job ${job.persistent ? '(persistent) ' : ''}${outcome}\nLast lines:\n`;
+    const description = `Background job ${job.persistent ? '(persistent) ' : ''}${outcome}`;
+
+    if (job.started === undefined) {
+      rows.push(row(job, kind, status, job.error));
+      reports.push(description);
+      continue;
+    }
+
+    const header = `${description}\nLast lines:\n`;
 
     const text = tail(
       job,
@@ -199,7 +216,15 @@ const reportUrgent = (pi: ExtensionAPI, state: State, job: Job): void => {
       )
     : [];
 
-  finish(pi, [...successes, job]);
+  const cascade = new Set([job]);
+
+  for (const other of state.jobs.values()) {
+    if (other.pending && other.skippedBy && cascade.has(other.skippedBy)) {
+      cascade.add(other);
+    }
+  }
+
+  finish(pi, [...successes, ...cascade]);
 };
 
 export const tick = (pi: ExtensionAPI, state: State, now = Date.now()): boolean => {
@@ -244,7 +269,14 @@ export const tick = (pi: ExtensionAPI, state: State, now = Date.now()): boolean 
   return running.length > 0;
 };
 
-export const listen = (pi: ExtensionAPI, state: State, redraw: () => void): (() => void) => {
+export const listen = (
+  pi: ExtensionAPI,
+  state: State,
+  redraw: () => void,
+): {
+  changed: (job?: Job) => void;
+  dispose: () => void;
+} => {
   let timer: NodeJS.Timeout | undefined;
 
   const update = (): void => {
@@ -258,7 +290,7 @@ export const listen = (pi: ExtensionAPI, state: State, redraw: () => void): (() 
     redraw();
   };
 
-  state.changed = (job): void => {
+  const changed = (job?: Job): void => {
     if (job && urgent(job)) {
       reportUrgent(pi, state, job);
     }
@@ -269,8 +301,5 @@ export const listen = (pi: ExtensionAPI, state: State, redraw: () => void): (() 
 
   update();
 
-  return () => {
-    clearInterval(timer);
-    state.changed = undefined;
-  };
+  return {changed, dispose: () => clearInterval(timer)};
 };

@@ -19,6 +19,7 @@ import {
   wrapTextWithAnsi,
 } from '@earendil-works/pi-tui';
 
+import type {RunDetails} from './bash.ts';
 import {displayId, jobName} from './jobs.ts';
 import {clean} from './logs.ts';
 import type {Row} from './notifications.ts';
@@ -38,6 +39,7 @@ interface Call {
   name?: string;
   failed?: boolean;
   job?: string | undefined;
+  action?: string | undefined;
   redraw?: () => void;
 }
 
@@ -56,7 +58,8 @@ const output = (theme: Theme, value: string): string => theme.fg('toolOutput', p
 const card = (theme: Theme, pad: number, color: ThemeBg): Box =>
   new Box(pad, 1, line => theme.bg(color, line));
 
-const neutral = (item: Row): boolean => ['warning', 'match', 'stopped'].includes(item.kind);
+const neutral = (item: Row): boolean =>
+  ['warning', 'match', 'stopped', 'skipped'].includes(item.kind);
 
 const background = (error: boolean, pending: boolean): ThemeBg => {
   if (error) {
@@ -109,13 +112,13 @@ const groupCard = (
   theme: Theme,
   pad: number,
   jobs: Label[],
-  action: 'starting' | 'started' | 'completed',
+  action: 'starting' | 'started' | 'completed' | '',
 ): Box => {
   const box = card(theme, pad, action === 'starting' ? 'toolPendingBg' : 'toolSuccessBg');
 
   box.addChild(
     new Text(
-      `${title(theme, 'background')} ${theme.fg('muted', `${jobs.length} jobs ${action}`)}`,
+      `${title(theme, 'background')} ${theme.fg('muted', `${jobs.length} jobs ${action}`.trimEnd())}`,
       0,
       0,
     ),
@@ -220,7 +223,8 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
       return;
     }
 
-    const job = (result?.details as {id?: string} | undefined)?.id;
+    const details = result?.details as RunDetails | undefined;
+    const job = details?.id;
     const failed = isError || !job;
 
     if (item.job === job && item.failed === failed) {
@@ -228,6 +232,7 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
     }
 
     item.job = job;
+    item.action = details?.reason ?? details?.action;
     item.failed = failed;
     refresh(item.group);
   };
@@ -348,14 +353,18 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
               return new Container();
             }
 
-            const jobs = runs.map(item => ({id: item.job, name: item.name}));
+            const mixed = runs.some(item => item.action && item.action !== 'Started');
 
-            return groupCard(
-              theme,
-              context.outputPad,
-              jobs,
-              jobs.every(job => job.id) ? 'started' : 'starting',
-            );
+            const jobs = runs.map(item => ({
+              id: item.job,
+              name: item.name,
+              time: mixed && item.action ? clean(item.action).toLowerCase() : undefined,
+            }));
+
+            const finished = mixed ? '' : 'started';
+            const action = jobs.every(job => job.id) ? finished : 'starting';
+
+            return groupCard(theme, context.outputPad, jobs, action);
           }
 
           let header =
@@ -382,12 +391,14 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
           }
 
           const text = textOf(result.content);
-          const details: {id?: string; brief?: string} | undefined = result.details;
+
+          const details: (Partial<RunDetails> & {brief?: string}) | undefined = result.details;
+
           const id = details?.id;
 
           const brief =
-            name === 'bg_run' && id
-              ? `Started background job ${displayId(id)}`
+            name === 'bg_run' && id && details.action !== 'Skipped'
+              ? `${details.action ?? 'Started'} background job ${displayId(id)}`
               : (details?.brief ?? text.split('\n')[0] ?? '');
 
           const body = output(theme, expanded || context.isError ? text : brief);

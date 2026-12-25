@@ -2,13 +2,38 @@ import path from 'node:path';
 
 import {
   type AgentToolResult,
+  type BashOperations,
   type ExtensionToolContext,
   type ExtensionAPI,
   createBashToolDefinition,
   createLocalBashOperations,
 } from '@earendil-works/pi-coding-agent';
 
-import {type Args, displayId, type Job, type State, track} from './jobs.ts';
+import {type Args, displayId, type Job, jobStatus, type State, track} from './jobs.ts';
+
+export interface RunDetails {
+  id: string;
+  log: string;
+  action: 'Started' | 'Queued' | 'Skipped';
+  reason?: string;
+}
+
+const requireBash = (pi: ExtensionAPI): void => {
+  const bash = pi.getAllTools().find(tool => tool.name === 'bash');
+
+  if (bash?.sourceInfo.path !== 'builtin:bash' || !pi.getActiveTools().includes('bash')) {
+    throw new Error(
+      'bg_run requires the built-in bash backend; bash is unavailable or overridden by another extension.',
+    );
+  }
+};
+
+export const backend =
+  (pi: ExtensionAPI): BashOperations['exec'] =>
+  (command, cwd, options) => {
+    requireBash(pi);
+    return createLocalBashOperations(pi.getSettings()).exec(command, cwd, options);
+  };
 
 const compile = (source: string | undefined): RegExp | undefined => {
   if (!source) {
@@ -20,14 +45,15 @@ const compile = (source: string | undefined): RegExp | undefined => {
 
 export const executeShell = async (
   state: State,
-  settings: ReturnType<ExtensionAPI['getSettings']>,
+  pi: ExtensionAPI,
   callId: string,
   args: Args,
   signal: AbortSignal | undefined,
   ctx: ExtensionToolContext,
-): Promise<AgentToolResult<{id: string; log: string}>> => {
+): Promise<AgentToolResult<RunDetails>> => {
   signal?.throwIfAborted();
-  const local = createLocalBashOperations(settings);
+  requireBash(pi);
+  const settings = pi.getSettings();
   const pattern = compile(args.wake_on);
   let job: Job | undefined;
 
@@ -45,9 +71,7 @@ export const executeShell = async (
     },
     operations: {
       exec(command, cwd, options) {
-        job = track(state, args, pattern, (jobSignal, onData) =>
-          local.exec(command, cwd, {...options, signal: jobSignal, onData}),
-        );
+        job = track(state, args, pattern, {command, cwd, env: options.env});
 
         return Promise.resolve({exitCode: 0});
       },
@@ -62,8 +86,21 @@ export const executeShell = async (
 
   const {id, log} = job;
 
+  if (job.skippedBy) {
+    const reason = jobStatus(job);
+
+    return {
+      content: [{type: 'text', text: `${displayId(id)} ${reason}.`}],
+      details: {id, log: log.path, action: 'Skipped', reason},
+    };
+  }
+
+  const action = job.status === 'waiting' ? 'Queued' : 'Started';
+  const waiting = job.status === 'waiting' ? ` (${jobStatus(job)})` : '';
+  const text = `${action} ${displayId(id)}${waiting}; log: ${log.path}.`;
+
   return {
-    content: [{type: 'text', text: `Started ${displayId(id)}; log: ${log.path}.`}],
-    details: {id, log: log.path},
+    content: [{type: 'text', text}],
+    details: {id, log: log.path, action},
   };
 };

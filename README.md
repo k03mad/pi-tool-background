@@ -21,7 +21,8 @@ pi install npm:@k03mad/pi-tool-background
 
 - Pi uses `bg_run` for polling, waiting and commands expected to run for more than 30 seconds or indefinitely.
 - A live panel above the editor shows each job’s name, elapsed time and latest output. In fullscreen mode, click a job to scroll through its log.
-- Click `[Stop]` in the expanded job to stop it and its child processes. This wakes Pi and tells it not to restart the job unless you ask.
+- Queue a job with `depends_on: ["#1", "#2"]` to wait for both jobs to succeed. Use `on_failure: "run"` to run after errors too, but never after a stop or skip. Persistent jobs can’t be dependencies.
+- Click `[stop]` in an expanded job to cancel it and skip dependent jobs. This stops its child processes, wakes Pi and tells it not to restart the job unless you ask.
 - Pi gets notified when a job finishes, goes quiet or prints a line it’s waiting for, such as a server’s startup message.
 - Jobs keep running through `/reload` and stop when you switch sessions or quit Pi.
 
