@@ -56,7 +56,7 @@ const send = (pi: ExtensionAPI, rows: Row[], text: string, triggerTurn = true): 
 
   const details = {
     rows,
-    // Compact representation for tool-recall.
+    // compact representation for session-memory
     summary: rows.map(item => `${item.id} ${item.name} — ${item.status}`).join('\n'),
   };
 
