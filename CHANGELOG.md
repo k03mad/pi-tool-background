@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.1]
+
+### Changed
+
+- Jobs and job groups now use larger expand and collapse arrows (`▶` and `▼`).
+
+### Fixed
+
+- Collapsed job previews now trim leading and trailing whitespace without changing indentation in expanded logs.
+
 ## [0.4.0]
 
 ### Added

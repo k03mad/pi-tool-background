@@ -180,7 +180,7 @@ export const installWidget = (
           const warning = quiet ? theme.fg('warning', ` · ${quiet} silent`) : '';
 
           lines.push(
-            theme.fg('accent', expanded ? '▾ ' : '▸ ') +
+            theme.fg('accent', expanded ? '▼ ' : '▶ ') +
               theme.fg('toolTitle', `${jobs.length} jobs${counts}`) +
               warning,
           );
@@ -201,11 +201,11 @@ export const installWidget = (
           const open = view?.job === job;
           const quiet = silence(job, now);
           const warning = job.log.error ? 'log incomplete' : quiet && `no output for ${quiet}`;
-          const text = warning || (!open && (job.partial?.trim() || job.last));
+          const text = warning || (!open && (job.partial?.trim() || job.last?.trim()));
 
           const prefix =
             indent +
-            theme.fg('accent', open ? '▾ ' : '▸ ') +
+            theme.fg('accent', open ? '▼ ' : '▶ ') +
             theme.fg('toolTitle', `${displayId(job.id)} `);
 
           const time = theme.fg('dim', ` · ${isRunning(job) ? elapsed(job) : jobStatus(job)}`);
