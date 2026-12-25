@@ -87,7 +87,8 @@ export default function toolBackground(pi: ExtensionAPI): void {
       'Run a shell command in the background now or after other jobs. Returns a job ID and log path.',
     promptSnippet: 'Run commands in the background',
     promptGuidelines: [
-      'Use bg_run for polling, waiting, and commands expected to run over 30s or indefinitely. It notifies you on completion; do not sleep or poll for job status.',
+      'Use bg_run for polling, waiting, and commands expected to run over 30s or indefinitely.',
+      'Background jobs notify you automatically on completion. Continue independent work or end your turn immediately. Never wait within a response, sleep, or poll for job status.',
     ],
     executionMode: 'sequential',
     parameters: runParams,

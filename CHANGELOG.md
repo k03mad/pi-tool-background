@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.5]
+
+### Fixed
+
+- `bg_run` once again tells the agent to continue independent work or end its turn instead of waiting for a job to finish within a response.
+
 ## [0.4.4]
 
 ### Changed
