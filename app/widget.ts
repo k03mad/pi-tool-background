@@ -2,7 +2,6 @@ import type {ExtensionContext, Theme} from '@earendil-works/pi-coding-agent';
 import {
   type Component,
   sliceByColumn,
-  truncateToWidth,
   type TuiMouseEventResult,
   visibleWidth,
 } from '@earendil-works/pi-tui';
@@ -28,6 +27,18 @@ const STOP = '[stop]';
 const STOP_WIDTH = visibleWidth(STOP);
 
 type Target = {job: Job; stopX: number | undefined} | typeof LOG_ROW | null;
+
+const fitLine = (line: string, width: number, pad = false): string => {
+  if (width <= 0) {
+    return '';
+  }
+
+  // truncateToWidth resets the color before the ellipsis
+  const text =
+    visibleWidth(line) > width ? `${sliceByColumn(line, 0, width - 1, true)}…\u001B[0m` : line;
+
+  return pad ? text + ' '.repeat(width - visibleWidth(text)) : text;
+};
 
 const fitName = (name: string, width: number): string => {
   if (visibleWidth(name) <= width) {
@@ -189,7 +200,7 @@ export const installWidget = (
           targets.push(null);
 
           if (!expanded) {
-            return [truncateToWidth(lines[0] ?? '', width)];
+            return [fitLine(lines[0] ?? '', width)];
           }
         } else {
           expanded = false;
@@ -233,7 +244,7 @@ export const installWidget = (
           lines.push(
             stopX === undefined
               ? title
-              : `${truncateToWidth(title, titleWidth, '…', true)} ${theme.fg('error', STOP)}`,
+              : `${fitLine(title, titleWidth, true)} ${theme.fg('error', STOP)}`,
           );
 
           targets.push({job, stopX});
@@ -246,7 +257,7 @@ export const installWidget = (
           }
         }
 
-        return lines.map(line => truncateToWidth(line, width, '…'));
+        return lines.map(line => fitLine(line, width));
       },
     };
   });

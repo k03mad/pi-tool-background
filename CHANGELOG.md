@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.3]
+
+### Fixed
+
+- The ellipsis on truncated widget lines now matches the color of the preceding text.
+
 ## [0.4.2]
 
 ### Changed
