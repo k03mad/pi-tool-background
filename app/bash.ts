@@ -96,11 +96,11 @@ export const executeShell = async (
   }
 
   const action = job.status === 'waiting' ? 'Queued' : 'Started';
-  const waiting = job.status === 'waiting' ? ` (${jobStatus(job)})` : '';
-  const text = `${action} ${displayId(id)}${waiting}; log: ${log.path}.`;
+  const reason = job.status === 'waiting' ? jobStatus(job) : '';
+  const text = `${action} ${displayId(id)}${reason ? ` (${reason})` : ''}; log: ${log.path}.`;
 
   return {
     content: [{type: 'text', text}],
-    details: {id, log: log.path, action},
+    details: {id, log: log.path, action, ...(reason && {reason})},
   };
 };

@@ -7,7 +7,6 @@ import {
 } from '@earendil-works/pi-tui';
 
 import {
-  displayId,
   elapsed,
   isActive,
   isRunning,
@@ -19,8 +18,8 @@ import {
 } from './jobs.ts';
 import {asError, clean, readRows} from './logs.ts';
 import {silence} from './notifications.ts';
+import {detail, ID_PREFIX, jobId, title} from './style.ts';
 
-const ID_PREFIX = 'BG:';
 const MAX_VISIBLE = 3;
 const LOG_ROW = Symbol('log');
 const STOP = '[stop]';
@@ -189,11 +188,12 @@ export const installWidget = (
           const waiting = jobs.length - running;
           const counts = waiting ? ` · ${running} running · ${waiting} waiting` : '';
           const quiet = jobs.filter(job => silence(job, now)).length;
-          const warning = quiet ? theme.fg('warning', ` · ${quiet} silent`) : '';
+          const warning = quiet ? detail(theme, `${quiet} silent`, 'warning') : '';
 
           lines.push(
             theme.fg('accent', expanded ? '▼ ' : '▶ ') +
-              theme.fg('toolTitle', `${jobs.length} jobs${counts}`) +
+              title(theme, 'BG') +
+              detail(theme, `${jobs.length} jobs${counts}`) +
               warning,
           );
 
@@ -216,12 +216,10 @@ export const installWidget = (
           const text = warning || (!open && (job.partial?.trim() || job.last?.trim()));
 
           const prefix =
-            indent +
-            theme.fg('accent', open ? '▼ ' : '▶ ') +
-            theme.fg('toolTitle', `${displayId(job.id, ID_PREFIX)} `);
+            indent + theme.fg('accent', open ? '▼ ' : '▶ ') + title(theme, `${jobId(job.id)} `);
 
           const status = isRunning(job) ? elapsed(job) : jobStatus(job, ID_PREFIX);
-          const time = theme.fg('dim', ` · ${status}`);
+          const time = detail(theme, status);
           const prefixWidth = visibleWidth(prefix);
 
           const stopX =
@@ -235,23 +233,23 @@ export const installWidget = (
           const reserved = Math.min(visibleWidth(preview), Math.floor(available / 2));
           const name = fitName(job.name, available - reserved);
 
-          const title =
+          const line =
             prefix +
-            theme.fg('toolTitle', name) +
+            title(theme, name) +
             time +
             (preview ? theme.fg(warning ? 'warning' : 'dim', preview) : '');
 
           lines.push(
             stopX === undefined
-              ? title
-              : `${fitLine(title, titleWidth, true)} ${theme.fg('error', STOP)}`,
+              ? line
+              : `${fitLine(line, titleWidth, true)} ${theme.fg('error', STOP)}`,
           );
 
           targets.push({job, stopX});
 
           if (open && view && isRunning(job)) {
-            for (const line of view.lines(height, theme)) {
-              lines.push(`${indent}  ${line}`);
+            for (const row of view.lines(height, theme)) {
+              lines.push(`${indent}  ${row}`);
               targets.push(LOG_ROW);
             }
           }

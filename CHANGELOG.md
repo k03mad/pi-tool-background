@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.4]
+
+### Changed
+
+- Notifications and compact tool results now use the same `BG:1` job IDs and `·` separators as the widget.
+- Completion notifications show the status and duration in the header. Failed jobs show the exit code there instead of repeating it below the log.
+
 ## [0.4.3]
 
 ### Fixed

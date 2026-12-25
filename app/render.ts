@@ -20,15 +20,16 @@ import {
 } from '@earendil-works/pi-tui';
 
 import type {RunDetails} from './bash.ts';
-import {displayId, jobName} from './jobs.ts';
+import {jobName} from './jobs.ts';
 import {clean} from './logs.ts';
 import type {Row} from './notifications.ts';
+import {detail, jobId, title} from './style.ts';
 
 type Context = Parameters<NonNullable<ToolRenderers['renderCall']>>[2];
 interface Label {
   id?: string | undefined;
   name?: string | undefined;
-  time?: string | undefined;
+  status?: string | undefined;
 }
 interface Report {
   rows: Row[];
@@ -52,7 +53,16 @@ const plain = (text: string): string =>
     .map(line => clean(line))
     .join('\n');
 
-const title = (theme: Theme, value: string): string => theme.fg('toolTitle', theme.bold(value));
+const statusText = (value: string): string => {
+  const status = clean(value).replace(/^#\d+ already /u, 'already ');
+
+  if (/^(?:already )?(?:waiting for |skipped: )/u.test(status)) {
+    return status.replace('skipped: ', 'skipped · ').replaceAll(/#\d+/gu, jobId);
+  }
+
+  return status === 'Stopped' ? 'stopped' : status;
+};
+
 const output = (theme: Theme, value: string): string => theme.fg('toolOutput', plain(value));
 
 const card = (theme: Theme, pad: number, color: ThemeBg): Box =>
@@ -76,33 +86,33 @@ const runPart = (theme: Theme, context: Context, text: string): Text => {
 };
 
 const jobList = (theme: Theme, jobs: Label[]): Component => {
-  const ids = jobs.map(item => (item.id ? displayId(item.id) : ''));
-  const idWidth = Math.max(2, ...ids.map(id => id.length));
+  const ids = jobs.map(item => (item.id ? jobId(item.id) : ''));
+  const idWidth = Math.max(4, ...ids.map(id => id.length));
 
   const labels = jobs.map(
     (item, i) => `${(ids[i] ?? '').padEnd(idWidth)} ${clean(item.name ?? '') || '…'}`,
   );
 
   const longest = Math.max(...labels.map(label => visibleWidth(label)));
-  const column = Math.max(...jobs.map(item => visibleWidth(item.time ?? '')));
+  const column = Math.max(...jobs.map(item => visibleWidth(item.status ?? '')));
 
   return {
     invalidate(): void {
       // Each render applies the current theme to unstyled labels.
     },
     render(width): string[] {
-      const limit = Math.min(longest, Math.max(1, width - column - 2));
+      const limit = Math.min(longest, Math.max(1, column ? width - column - 3 : width));
 
       return labels.flatMap((label, i) => {
-        const duration = jobs[i]?.time;
-        const time = duration ? theme.fg('muted', `  ${duration}`) : '';
+        const status = jobs[i]?.status;
+        const suffix = status ? detail(theme, status) : '';
 
-        if (duration && visibleWidth(label) > limit) {
-          return wrapTextWithAnsi(theme.fg('toolOutput', label) + time, Math.max(1, width));
+        if (status && visibleWidth(label) > limit) {
+          return wrapTextWithAnsi(title(theme, label) + suffix, Math.max(1, width));
         }
 
         const name = stripTerminalSequences(truncateToWidth(label, limit, '…', true));
-        return truncateToWidth(theme.fg('toolOutput', name) + time, width);
+        return truncateToWidth(title(theme, name) + suffix, width);
       });
     },
   };
@@ -117,11 +127,7 @@ const groupCard = (
   const box = card(theme, pad, action === 'starting' ? 'toolPendingBg' : 'toolSuccessBg');
 
   box.addChild(
-    new Text(
-      `${title(theme, 'background')} ${theme.fg('muted', `${jobs.length} jobs ${action}`.trimEnd())}`,
-      0,
-      0,
-    ),
+    new Text(title(theme, 'BG') + detail(theme, `${jobs.length} jobs ${action}`.trimEnd()), 0, 0),
   );
 
   box.addChild(new Spacer(1));
@@ -132,27 +138,19 @@ const groupCard = (
 const reportCard = (theme: Theme, pad: number, item: Row): Box => {
   const [status = '', time] = item.status.split(' · ');
   const error = item.kind === 'error';
-  const active = neutral(item);
-  const box = card(theme, pad, background(error, active));
-  let header = title(theme, `background ${clean(item.id)} ${clean(item.name)}`);
+  const box = card(theme, pad, background(error, neutral(item)));
+  const color = item.kind === 'error' || item.kind === 'warning' ? item.kind : 'muted';
+  const label = item.kind === 'success' ? 'done' : statusText(status);
 
-  if (time) {
-    header += theme.fg('muted', ` (${clean(time)})`);
-  }
-
-  if (active) {
-    header += theme.fg(item.kind === 'warning' ? 'warning' : 'muted', ` ${clean(status)}`);
-  }
+  const header =
+    title(theme, `${jobId(item.id)} ${clean(item.name)}`) +
+    detail(theme, label, color) +
+    (time ? detail(theme, clean(time)) : '');
 
   box.addChild(new Text(header, 0, 0));
 
   if (item.last && item.last !== '(no output)') {
     box.addChild(new Text(`\n${output(theme, item.last)}`, 0, 0));
-  }
-
-  if (error) {
-    const reason = status.replace(/^exit (\d+)$/, 'Command exited with code $1');
-    box.addChild(new Text(`\n${output(theme, reason)}`, 0, 0));
   }
 
   return box;
@@ -170,7 +168,7 @@ const renderMessage: MessageRenderer<Report> = (message, {expanded, outputPad}, 
     const box = card(theme, outputPad, bg);
 
     box.addChild(
-      new Text(`${title(theme, 'background')}\n\n${output(theme, textOf(message.content))}`, 0, 0),
+      new Text(`${title(theme, 'BG')}\n\n${output(theme, textOf(message.content))}`, 0, 0),
     );
 
     return box;
@@ -180,7 +178,7 @@ const renderMessage: MessageRenderer<Report> = (message, {expanded, outputPad}, 
   const body = new Container();
 
   if (successes.length > 1) {
-    const jobs = successes.map(item => ({...item, time: item.status.split(' · ')[1]}));
+    const jobs = successes.map(item => ({...item, status: item.status.split(' · ')[1]}));
     body.addChild(groupCard(theme, outputPad, jobs, 'completed'));
   }
 
@@ -232,7 +230,7 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
     }
 
     item.job = job;
-    item.action = details?.reason ?? details?.action;
+    item.action = details?.action === 'Skipped' ? details.reason : details?.action;
     item.failed = failed;
     refresh(item.group);
   };
@@ -358,7 +356,7 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
             const jobs = runs.map(item => ({
               id: item.job,
               name: item.name,
-              time: mixed && item.action ? clean(item.action).toLowerCase() : undefined,
+              status: mixed && item.action ? statusText(item.action.toLowerCase()) : undefined,
             }));
 
             const finished = mixed ? '' : 'started';
@@ -370,8 +368,7 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
           let header =
             name === 'bg_run'
               ? title(theme, `$ ${plain(String(args?.command ?? '').trim()) || '...'}`)
-              : title(theme, `background ${name.slice(3)}`) +
-                theme.fg('accent', ` ${args?.id ? clean(displayId(args.id)) : '(all)'}`);
+              : title(theme, args?.id ? jobId(args.id) : 'BG') + detail(theme, name.slice(3));
 
           if (context.expanded) {
             for (const [key, value] of Object.entries(args ?? {})) {
@@ -394,14 +391,19 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
 
           const details: (Partial<RunDetails> & {brief?: string}) | undefined = result.details;
 
-          const id = details?.id;
+          let body: string;
 
-          const brief =
-            name === 'bg_run' && id && details.action !== 'Skipped'
-              ? `${details.action ?? 'Started'} background job ${displayId(id)}`
-              : (details?.brief ?? text.split('\n')[0] ?? '');
+          if (expanded || context.isError) {
+            body = output(theme, text);
+          } else if (name === 'bg_run' && details?.id) {
+            const status = details.reason ?? details.action?.toLowerCase() ?? 'started';
+            body = title(theme, jobId(details.id)) + detail(theme, statusText(status));
+          } else {
+            const brief = details?.brief ?? text.split('\n')[0] ?? '';
+            const [status = '', ...rest] = brief.split(' · ');
+            body = output(theme, [statusText(status), ...rest].join(' · '));
+          }
 
-          const body = output(theme, expanded || context.isError ? text : brief);
           return name === 'bg_run' ? runPart(theme, context, body) : new Text(`\n${body}`, 0, 0);
         },
       };
