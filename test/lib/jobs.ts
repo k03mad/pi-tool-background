@@ -42,6 +42,30 @@ test('releases dependent jobs once, propagates skips and allows explicit failure
   assert.throws(() => run({depends_on: [service.id]}), /persistent/u);
 });
 
+test('waits for all distinct parents, including when a failure handler can run', async t => {
+  const {run, procs, state} = await setup(t);
+  const first = run();
+  const second = run();
+  const child = run({depends_on: ['#1', '#2']});
+  procs.get(first.command)?.finish(0);
+  await first.done;
+  assert.equal(jobStatus(child), 'waiting for #2');
+  assert.ok(!procs.has(child.command));
+  procs.get(second.command)?.finish(0);
+  await second.done;
+  assert.ok(procs.has(child.command));
+  const failed = run();
+  const handler = run({depends_on: [failed.id, child.id], on_failure: 'run'});
+  procs.get(failed.command)?.finish(1);
+  await failed.done;
+  assert.equal(jobStatus(handler), 'waiting for #3');
+  assert.ok(!procs.has(handler.command));
+  stopJob(state, child);
+  await child.done;
+  assert.equal(handler.status, 'skipped');
+  assert.ok(!procs.has(handler.command));
+});
+
 test('launches after success and never starts cancelled jobs', async t => {
   const {run, state, procs} = await setup(t);
   const parent = run();

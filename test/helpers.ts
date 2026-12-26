@@ -21,30 +21,39 @@ export const theme = {
   bold: (s: string) => s,
 } as Theme;
 
+interface ProcessStub {
+  cwd: string;
+  env: NodeJS.ProcessEnv | undefined;
+  send: (data: Buffer) => void;
+  finish: (code: number) => void;
+  fail: (e: unknown) => void;
+}
+
 export const setup = async (
   t: TestContext,
 ): Promise<{
   root: string;
   state: State;
   run: (args?: Partial<Args>, pattern?: RegExp) => Job;
-  procs: Map<
-    string,
-    {send: (data: Buffer) => void; finish: (code: number) => void; fail: (e: unknown) => void}
-  >;
+  procs: Map<string, ProcessStub>;
 }> => {
   const root = await mkdtemp(path.join(tmpdir(), 'jobs-'));
   t.mock.property(process, 'env', {...process.env, PI_SESSION_TEMP: root});
   const state = startSession(root);
 
-  const procs = new Map<
-    string,
-    {send: (data: Buffer) => void; finish: (code: number) => void; fail: (e: unknown) => void}
-  >();
+  const procs = new Map<string, ProcessStub>();
 
-  const exec: BashOperations['exec'] = (command, _cwd, {onData, signal}) =>
+  const exec: BashOperations['exec'] = (command, cwd, {onData, signal, env}) =>
     new Promise((resolve, reject) => {
       signal?.addEventListener('abort', () => reject(signal.reason), {once: true});
-      procs.set(command, {send: onData, finish: exitCode => resolve({exitCode}), fail: reject});
+
+      procs.set(command, {
+        cwd,
+        env,
+        send: onData,
+        finish: exitCode => resolve({exitCode}),
+        fail: reject,
+      });
     });
 
   state.changed = (): void => advance(state, exec);

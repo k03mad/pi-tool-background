@@ -8,6 +8,42 @@ import {endSession, stopJob, USER_STOP} from '../app/lib/jobs.ts';
 
 import {setup} from './helpers.ts';
 
+test('hands live jobs across a reload but stops them on regular shutdown', async t => {
+  const {root, run, state, procs} = await setup(t);
+  const parent = run();
+  const child = run({depends_on: ['1']});
+  endSession(state, true);
+  const on = t.mock.fn();
+  const registerTool = t.mock.fn();
+  background({on, registerTool, registerMessageRenderer: t.mock.fn()} as unknown as ExtensionAPI);
+
+  const ctx = {
+    mode: 'print',
+    sessionManager: {
+      getSessionId: (): string => root,
+      getEntries: (): unknown[] => [],
+      getBranch: (): unknown[] => [],
+    },
+  };
+
+  const emit = (key: string, reason: string): void =>
+    on.mock.calls.find(c => c.arguments[0] === key)?.arguments[1]({reason}, ctx);
+
+  emit('session_start', 'reload');
+  emit('session_shutdown', 'reload');
+  emit('session_start', 'reload');
+  assert.equal(parent.controller.signal.aborted, false);
+  const status = registerTool.mock.calls[1]?.arguments[0];
+  const list = await status.execute('', {});
+  assert.equal(list.details.brief, '1 running · 1 waiting · 2 total');
+  emit('session_shutdown', 'quit');
+  assert.ok(parent.controller.signal.aborted);
+  await parent.done;
+  assert.equal(parent.status, 'stopped');
+  assert.equal(child.status, 'stopped');
+  assert.equal(procs.has(child.command), false);
+});
+
 test('reattaches on reload, lists queued and running jobs and stops jobs idempotently', async t => {
   const {root, run, state, procs} = await setup(t);
   const on = t.mock.fn();
