@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.7]
+
+### Changed
+
+- Updated development dependencies.
+
 ## [0.4.6]
 
 ### Fixed
