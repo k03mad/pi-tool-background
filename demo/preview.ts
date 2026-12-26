@@ -3,8 +3,8 @@ import path from 'node:path';
 
 import type {ExtensionAPI, ExtensionContext} from '@earendil-works/pi-coding-agent';
 
-import {startSession} from '../app/jobs.ts';
-import {installWidget} from '../app/widget.ts';
+import {startSession} from '../app/lib/jobs.ts';
+import {installWidget} from '../app/ui/widget.ts';
 
 const previews = [
   'transforming (1,248 modules)',

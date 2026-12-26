@@ -19,10 +19,11 @@ import {
   wrapTextWithAnsi,
 } from '@earendil-works/pi-tui';
 
-import type {RunDetails} from './bash.ts';
-import {jobName} from './jobs.ts';
-import {clean} from './logs.ts';
-import type {Row} from './notifications.ts';
+import type {RunDetails} from '../lib/bash.ts';
+import {jobName} from '../lib/jobs.ts';
+import {clean} from '../lib/logs.ts';
+import type {Row} from '../lib/notifications.ts';
+
 import {detail, jobId, title} from './style.ts';
 
 type Context = Parameters<NonNullable<ToolRenderers['renderCall']>>[2];

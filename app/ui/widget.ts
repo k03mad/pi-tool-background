@@ -15,9 +15,10 @@ import {
   type State,
   stopJob,
   USER_STOP,
-} from './jobs.ts';
-import {asError, clean, readRows} from './logs.ts';
-import {silence} from './notifications.ts';
+} from '../lib/jobs.ts';
+import {asError, clean, readRows} from '../lib/logs.ts';
+import {silence} from '../lib/notifications.ts';
+
 import {detail, ID_PREFIX, jobId, title} from './style.ts';
 
 const MAX_VISIBLE = 3;

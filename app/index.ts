@@ -5,7 +5,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import {Type} from 'typebox';
 
-import {backend, executeShell} from './app/bash.ts';
+import {backend, executeShell} from './lib/bash.ts';
 import {
   advance,
   displayId,
@@ -21,11 +21,11 @@ import {
   type State,
   stopJob,
   summary,
-} from './app/jobs.ts';
-import {tail, TAIL_LINES} from './app/logs.ts';
-import {listen} from './app/notifications.ts';
-import {createRenderers} from './app/render.ts';
-import {installWidget} from './app/widget.ts';
+} from './lib/jobs.ts';
+import {tail, TAIL_LINES} from './lib/logs.ts';
+import {listen} from './lib/notifications.ts';
+import {createRenderers} from './ui/render.ts';
+import {installWidget} from './ui/widget.ts';
 
 const jobId = Type.String({description: 'Job ID, e.g. #1'});
 

@@ -1,7 +1,7 @@
 import type {Theme} from '@earendil-works/pi-coding-agent';
 
-import {displayId} from './jobs.ts';
-import {clean} from './logs.ts';
+import {displayId} from '../lib/jobs.ts';
+import {clean} from '../lib/logs.ts';
 
 export const ID_PREFIX = 'BG:';
 
