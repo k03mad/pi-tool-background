@@ -191,18 +191,19 @@ export const installWidget = (
           const quiet = jobs.filter(job => silence(job, now)).length;
           const warning = quiet ? detail(theme, `${quiet} silent`, 'warning') : '';
 
-          lines.push(
+          const header =
             theme.fg('accent', expanded ? '▼ ' : '▶ ') +
-              title(theme, 'BG') +
-              detail(theme, `${jobs.length} jobs${counts}`) +
-              warning,
-          );
+            title(theme, 'BG') +
+            detail(theme, `${jobs.length} jobs${counts}`) +
+            warning;
 
           targets.push(null);
 
           if (!expanded) {
-            return [fitLine(lines[0] ?? '', width)];
+            return [fitLine(header, width)];
           }
+
+          lines.push(header);
         } else {
           expanded = false;
         }
