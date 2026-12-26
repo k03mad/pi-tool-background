@@ -54,6 +54,11 @@ const plain = (text: string): string =>
     .map(line => clean(line))
     .join('\n');
 
+const runDetails = (value: unknown): RunDetails | undefined => {
+  const run = value as RunDetails | undefined;
+  return run?.id && ['Started', 'Queued', 'Skipped'].includes(run.action) ? run : undefined;
+};
+
 const statusText = (value: string): string => {
   const status = clean(value).replace(/^#\d+ already /u, 'already ');
 
@@ -222,7 +227,7 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
       return;
     }
 
-    const details = result?.details as RunDetails | undefined;
+    const details = runDetails(result.details);
     const job = details?.id;
     const failed = isError || !job;
 
@@ -231,7 +236,10 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
     }
 
     item.job = job;
-    item.action = details?.action === 'Skipped' ? details.reason : details?.action;
+
+    item.action =
+      details?.action === 'Skipped' && details.reason ? details.reason : details?.action;
+
     item.failed = failed;
     refresh(item.group);
   };
@@ -390,16 +398,16 @@ export const createRenderers = (pi: ExtensionAPI): Renderers => {
 
           const text = textOf(result.content);
 
-          const details: (Partial<RunDetails> & {brief?: string}) | undefined = result.details;
-
+          const run = name === 'bg_run' ? runDetails(result.details) : undefined;
           let body: string;
 
           if (expanded || context.isError) {
             body = output(theme, text);
-          } else if (name === 'bg_run' && details?.id) {
-            const status = details.reason ?? details.action?.toLowerCase() ?? 'started';
-            body = title(theme, jobId(details.id)) + detail(theme, statusText(status));
+          } else if (run) {
+            const status = run.reason ?? run.action.toLowerCase();
+            body = title(theme, jobId(run.id)) + detail(theme, statusText(status));
           } else {
+            const details: {brief?: string} | undefined = result.details;
             const brief = details?.brief ?? text.split('\n')[0] ?? '';
             const [status = '', ...rest] = brief.split(' · ');
             body = output(theme, [statusText(status), ...rest].join(' · '));

@@ -79,7 +79,7 @@ test('groups streaming jobs once, refreshes mixed outcomes and restores historic
     toolCallId,
     toolName: 'bg_run',
     isError: false,
-    details: {id: `bg${i + 1}`, action: 'Started'},
+    details: {id: `bg${i + 1}`, log: `${toolCallId}.log`, action: 'Started'},
   }));
 
   for (const result of results) {
@@ -98,7 +98,16 @@ test('groups streaming jobs once, refreshes mixed outcomes and restores historic
   assert.match(call(), /BG:1/u);
 
   emit('message_end', {
-    message: {...results[1], details: {id: 'bg3', action: 'Skipped', reason: 'skipped: #1 exit 1'}},
+    message: {...results[1], details: {id: 'bg2', log: 'b.log', action: null}},
+  });
+
+  assert.doesNotMatch(call(), /jobs started/u);
+
+  emit('message_end', {
+    message: {
+      ...results[1],
+      details: {id: 'bg3', log: 'c.log', action: 'Skipped', reason: 'skipped: #1 exit 1'},
+    },
   });
 
   assert.match(call(), /skipped/u);
@@ -138,7 +147,20 @@ test('renders expanded commands, terse statuses, errors and grouped completion n
   assert.match(text(message(data, {expanded: true, outputPad: 1}, theme)), /complete output/u);
   assert.match(text(message({details: {rows: rows.slice(0, 1)}}, {outputPad: 1}, theme)), /done/u);
 
-  for (const name of ['bg_run', 'bg_kill', 'bg_status'] as const) {
+  const cases = [
+    ['bg_run', {id: 'bg1', log: 'a.log', action: 'Started'}, 'BG:1 · started'],
+    [
+      'bg_run',
+      {id: 'bg1', log: 'a.log', action: 'Queued', reason: 'waiting for #2'},
+      'BG:1 · waiting for BG:2',
+    ],
+    ['bg_run', {id: 'bg1', log: 'a.log', action: null}, 'answer'],
+    ['bg_kill', {brief: 'Stopped'}, 'stopped'],
+    ['bg_kill', {}, 'answer'],
+    ['bg_status', {brief: '1 running · 1 total'}, '1 running · 1 total'],
+  ] as const;
+
+  for (const [name, details, expected] of cases) {
     const tool = render.tool(name);
 
     for (const expanded of [true, false]) {
@@ -147,7 +169,7 @@ test('renders expanded commands, terse statuses, errors and grouped completion n
         isError: false,
         expanded,
         outputPad: 1,
-        isPartial: true,
+        isPartial: false,
       } as Parameters<NonNullable<typeof tool.renderCall>>[2];
 
       const label = text(
@@ -164,28 +186,16 @@ test('renders expanded commands, terse statuses, errors and grouped completion n
         assert.match(label, /work/u);
       }
 
-      for (const details of [
-        {id: 'bg1', reason: 'waiting for #2'},
-        {id: 'bg1', action: 'Started'},
-        {id: 'bg2'},
-        {brief: 'Stopped'},
-        {},
-      ]) {
-        const rendered = text(
-          tool.renderResult?.(
-            {content: [{type: 'text', text: 'answer'}], details},
-            {expanded, isPartial: false},
-            theme,
-            ctx,
-          ),
-        );
+      const rendered = text(
+        tool.renderResult?.(
+          {content: [{type: 'text', text: 'answer'}], details},
+          {expanded, isPartial: false},
+          theme,
+          ctx,
+        ),
+      );
 
-        assert.ok(rendered);
-
-        if (expanded) {
-          assert.match(rendered, /answer/u);
-        }
-      }
+      assert.equal(rendered, expanded ? 'answer' : expected);
     }
   }
 });

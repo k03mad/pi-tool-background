@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.6]
+
+### Fixed
+
+- Individual and grouped `bg_run` results no longer report jobs as started when the launch status is missing or invalid.
+
 ## [0.4.5]
 
 ### Fixed
