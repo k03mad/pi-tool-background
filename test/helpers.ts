@@ -39,6 +39,7 @@ export const setup = async (
 }> => {
   const root = await mkdtemp(path.join(tmpdir(), 'jobs-'));
   t.mock.property(process, 'env', {...process.env, PI_SESSION_TEMP: root});
+  process.env['PI_CODING_AGENT_DIR'] = root;
   const state = startSession(root);
 
   const procs = new Map<string, ProcessStub>();

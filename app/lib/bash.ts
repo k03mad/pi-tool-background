@@ -19,9 +19,15 @@ export interface RunDetails {
 }
 
 const requireBash = (pi: ExtensionAPI): void => {
-  const bash = pi.getAllTools().find(tool => tool.name === 'bash');
+  const tools = pi.getAllTools();
+  const source = tools.find(tool => tool.name === 'bash')?.sourceInfo.path;
+  const own = tools.find(tool => tool.name === 'bg_run')?.sourceInfo.path;
 
-  if (bash?.sourceInfo.path !== 'builtin:bash' || !pi.getActiveTools().includes('bash')) {
+  if (
+    !source ||
+    (source !== 'builtin:bash' && source !== own) ||
+    !pi.getActiveTools().includes('bash')
+  ) {
     throw new Error(
       'bg_run requires the built-in bash backend; bash is unavailable or overridden by another extension.',
     );
@@ -57,7 +63,7 @@ export const executeShell = async (
   const pattern = compile(args.wake_on);
   let job: Job | undefined;
 
-  // use Pi's session environment and command prefix without registering a bash override
+  // use Pi's session environment and command prefix for bg_run
   const tool = createBashToolDefinition(ctx.cwd, {
     ...(settings.shellCommandPrefix && {commandPrefix: settings.shellCommandPrefix}),
     spawnHook(spawn) {

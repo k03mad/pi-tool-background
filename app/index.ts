@@ -6,6 +6,7 @@ import {
 import {Type} from 'typebox';
 
 import {backend, executeShell} from './lib/bash.ts';
+import {installHandoff} from './lib/handoff.ts';
 import {
   advance,
   displayId,
@@ -60,6 +61,8 @@ export default function toolBackground(pi: ExtensionAPI): void {
       notifications.changed(job);
     };
   });
+
+  installHandoff(pi, () => state);
 
   pi.on('session_tree', (_, ctx) => {
     render.restore(ctx.sessionManager.getBranch());

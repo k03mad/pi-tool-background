@@ -210,6 +210,24 @@ const settle = async (state: State, job: Job, running: Running): Promise<void> =
   }
 };
 
+const createJob = (state: State, args: Args, controller = new AbortController()): Job => ({
+  controller,
+  log: createLog(state.sessionId),
+  runOnFailure: args.on_failure === 'run',
+  lastOutput: 0,
+  pattern: undefined,
+  id: `bg${state.next++}`,
+  group: state.group,
+  command: args.command,
+  name: jobName(args),
+  status: 'waiting',
+  checks: 0,
+  persistent: Boolean(args.persistent),
+  matches: [],
+  wakes: 0,
+  ready: false,
+});
+
 export const track = (state: State, args: Args, pattern: RegExp | undefined, spawn: Spawn): Job => {
   if (!state.changed) {
     throw new Error('Background session is not active.');
@@ -222,25 +240,10 @@ export const track = (state: State, args: Args, pattern: RegExp | undefined, spa
     throw new Error(`Cannot depend on persistent job ${displayId(service.id)}.`);
   }
 
-  const job: Job = {
-    controller: new AbortController(),
-    log: createLog(state.sessionId),
-    spawn,
-    dependencies,
-    runOnFailure: args.on_failure === 'run',
-    lastOutput: 0,
-    pattern,
-    id: `bg${state.next++}`,
-    group: state.group,
-    command: args.command,
-    name: jobName(args),
-    status: 'waiting',
-    checks: 0,
-    persistent: Boolean(args.persistent),
-    matches: [],
-    wakes: 0,
-    ready: false,
-  };
+  const job = createJob(state, args);
+  job.spawn = spawn;
+  job.dependencies = dependencies;
+  job.pattern = pattern;
 
   state.jobs.set(job.id, job);
   state.changed();
@@ -253,11 +256,7 @@ export const track = (state: State, args: Args, pattern: RegExp | undefined, spa
   return job;
 };
 
-const launch = (job: Job, spawn: Spawn, exec: BashOperations['exec']): Running => {
-  job.log.open();
-  job.started = Date.now();
-  job.lastOutput = job.started;
-
+export const capture = (job: Job): ((data: Buffer) => void) => {
   const read = lineReader(line => {
     if (line.trim()) {
       job.last = line;
@@ -276,16 +275,42 @@ const launch = (job: Job, spawn: Spawn, exec: BashOperations['exec']): Running =
     job.partialMatched = false;
   });
 
+  return data => {
+    job.lastOutput = Date.now();
+    job.log.append(data);
+    job.checks = 0;
+    job.partial = read(data);
+  };
+};
+
+const launch = (job: Job, spawn: Spawn, exec: BashOperations['exec']): Running => {
+  job.log.open();
+  job.started = Date.now();
+  job.lastOutput = job.started;
+
   return exec(spawn.command, spawn.cwd, {
     ...(spawn.env && {env: spawn.env}),
     signal: job.controller.signal,
-    onData(data) {
-      job.lastOutput = Date.now();
-      job.log.append(data);
-      job.checks = 0;
-      job.partial = read(data);
-    },
+    onData: capture(job),
   });
+};
+
+export const adopt = (
+  state: State,
+  command: string,
+  started: number,
+  controller: AbortController,
+  running: Running,
+): Job => {
+  const job = createJob(state, {command}, controller);
+  job.log.open();
+  job.started = started;
+  job.lastOutput = Date.now();
+  job.status = 'running';
+  job.done = settle(state, job, running);
+  state.jobs.set(job.id, job);
+  state.changed?.();
+  return job;
 };
 
 export const advance = (state: State, exec: BashOperations['exec']): void => {
@@ -325,7 +350,11 @@ export const restoreNumber = (state: State, entries: SessionEntry[]): void => {
 
     const msg = entry.message;
 
-    if (msg.role !== 'toolResult' || msg.toolName !== 'bg_run' || msg.isError) {
+    if (
+      msg.role !== 'toolResult' ||
+      (msg.toolName !== 'bg_run' && msg.toolName !== 'bash') ||
+      msg.isError
+    ) {
       continue;
     }
 
